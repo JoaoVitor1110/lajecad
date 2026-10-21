@@ -1,4 +1,4 @@
-# LajeFlow (nome provisório)
+# LajeCAD
 
 Do projeto do arquiteto ao orçamento da laje treliçada: a fábrica envia o DXF da planta, o sistema encontra os
 ambientes, pagina as vigotas no sentido do menor vão, calcula os quantitativos e gera a proposta.
@@ -72,7 +72,7 @@ As tabelas são criadas e os dados de exemplo são inseridos na primeira inicial
 Com Docker:
 
 ```sh
-docker compose up --build        # http://localhost:8000  (admin@lajeflow.local / admin)
+docker compose up --build        # http://localhost:8000  (admin@lajecad.local / admin)
 ```
 
 Sem Docker, em dois terminais:

@@ -15,7 +15,7 @@ services:
     environment:
       DATABASE_URL: postgresql://lajes:lajes@db:5432/lajes
       SECRET_KEY: chave-local-de-desenvolvimento
-      ADMIN_EMAIL: admin@lajeflow.local
+      ADMIN_EMAIL: admin@lajecad.local
       ADMIN_PASSWORD: admin
     depends_on:
       - db

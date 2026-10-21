@@ -1,4 +1,4 @@
-const CHAVE_TOKEN = "lajeflow.token";
+const CHAVE_TOKEN = "lajecad.token";
 
 export function lerToken(): string | null {
   try {
