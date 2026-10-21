@@ -1,0 +1,137 @@
+export type Ponto = [number, number];
+
+export interface Ambiente {
+  id: string;
+  nome: string;
+  area_m2: number;
+  pontos: Ponto[];
+}
+
+export interface Planta {
+  escala_m: number;
+  limites: [number, number, number, number];
+  linhas: [Ponto, Ponto][];
+  textos: { texto: string; x: number; y: number }[];
+  ambientes: Ambiente[];
+  avisos: string[];
+}
+
+export interface Sistema {
+  id: number;
+  nome: string;
+  altura_cm: number;
+  enchimento: string;
+  intereixo_m: number;
+  comp_bloco_m: number;
+  consumo_concreto_m3m2: number;
+  vao_max_m: number;
+  preco_vigota_m: number;
+  preco_bloco_un: number;
+  ativo: number;
+}
+
+export type Direcao = "auto" | "x" | "y";
+
+export interface Vigota {
+  vao_m: number;
+  comprimento_m: number;
+  p1: Ponto;
+  p2: Ponto;
+}
+
+export interface Quantitativos {
+  vigotas_un: number;
+  vigotas_ml: number;
+  blocos_un: number;
+  concreto_m3: number;
+  tela_paineis: number;
+  escoras_un: number;
+}
+
+export interface PainelPaginado {
+  id: string;
+  nome: string;
+  pontos: Ponto[];
+  sistema_id: number;
+  direcao: Direcao;
+  resultado: {
+    angulo_graus: number;
+    area_m2: number;
+    vao_maximo_m: number;
+    vigotas: Vigota[];
+    quantitativos: Quantitativos;
+    avisos: string[];
+  };
+}
+
+export interface LinhaProducao {
+  sistema_id: number;
+  comprimento_m: number;
+  quantidade: number;
+}
+
+export interface Paginacao {
+  paineis: PainelPaginado[];
+  producao: LinhaProducao[];
+}
+
+export interface Configuracao {
+  fabrica: { nome: string; cnpj: string; telefone: string; email: string; cidade: string };
+  calculo: {
+    apoio_m: number;
+    arredondamento_m: number;
+    vao_nervura_m: number;
+    esp_linhas_escora_m: number;
+    esp_escoras_m: number;
+    area_painel_tela_m2: number;
+    transpasse_tela: number;
+  };
+  precos: { concreto_m3: number; tela_painel: number; escora_un: number; frete_km: number };
+  comercial: { margem_padrao: number; validade_dias: number; condicoes: string; observacoes: string };
+}
+
+export type Status = "rascunho" | "enviado" | "aprovado" | "perdido";
+
+export interface OrcamentoResumo {
+  id: number;
+  cliente: string;
+  obra: string;
+  cidade: string;
+  telefone: string;
+  status: Status;
+  area_m2: number;
+  total: number;
+  criado_em: string;
+  atualizado_em: string;
+}
+
+export interface ItemOrcamento {
+  descricao: string;
+  quantidade: number;
+  unidade: string;
+  preco: number;
+  total: number;
+}
+
+export interface OpcoesOrcamento {
+  incluir_concreto: boolean;
+  incluir_tela: boolean;
+  incluir_escoras: boolean;
+  distancia_km: number;
+  margem_pct: number;
+  desconto_pct: number;
+}
+
+export interface DadosOrcamento {
+  planta: Planta;
+  paginacao: Paginacao;
+  sistemas: Sistema[];
+  opcoes: OpcoesOrcamento;
+  itens: ItemOrcamento[];
+  subtotal: number;
+  config: Configuracao;
+}
+
+export interface OrcamentoCompleto extends OrcamentoResumo {
+  dados: DadosOrcamento;
+}

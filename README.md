@@ -1,0 +1,104 @@
+# LajeFlow (nome provisório)
+
+Do projeto do arquiteto ao orçamento da laje treliçada: a fábrica envia o DXF da planta, o sistema encontra os
+ambientes, pagina as vigotas no sentido do menor vão, calcula os quantitativos e gera a proposta.
+
+![Paginação](docs/telas/4-paginacao.png)
+
+## O que o MVP faz
+
+- **Login** com usuário administrador (configurado por variável de ambiente)
+- **Importação de DXF:** lê linhas, polilinhas, arcos e blocos; detecta a unidade (mm, cm ou m); encontra os ambientes
+  fechados e o nome de cada um pelo texto da planta
+- **Seleção das lajes** clicando na planta, com sistema e direção das vigotas por ambiente
+- **Paginação automática:** vigotas no menor vão, intereixo do sistema, apoio nas bordas, comprimento arredondado para
+  produção; funciona em ambientes em L
+- **Quantitativos:** vigotas (m e un), blocos de enchimento, concreto da capa, tela soldada, escoras
+- **Avisos:** vão acima do máximo do sistema e necessidade de nervura de travamento
+- **Orçamento:** itens com os preços da fábrica, frete por km, margem e desconto, preço por m²
+- **Proposta** pronta para imprimir ou salvar em PDF, com a planta paginada e a tabela de produção
+- **Cadastros:** sistemas de laje (tabela técnica e preços) e configurações da fábrica
+- **Painel:** orçamentos, área orçada, vendido e taxa de conversão
+
+Os preços e parâmetros iniciais são **exemplos**. Cada fábrica ajusta os seus em *Sistemas & preços* e *Configurações*.
+
+## Stack
+
+| Parte | Tecnologia |
+|---|---|
+| Backend | Python 3.12, FastAPI, ezdxf (DXF), Shapely (geometria) |
+| Banco | PostgreSQL (SQLite automático em desenvolvimento) |
+| Frontend | React 18 + TypeScript + Vite |
+| Deploy | Uma imagem Docker: o FastAPI serve a API em `/api` e as telas |
+
+```
+backend/app/
+  dxf_import.py    leitura do DXF e detecção dos ambientes
+  paginacao.py     distribuição das vigotas e quantitativos
+  routers/         rotas da API (auth, projeto, cadastros, orcamentos)
+  seed.py          sistemas e configurações de exemplo
+frontend/src/
+  pages/           telas (NovoOrcamento é o assistente principal)
+  components/      PlantaSVG (planta com zoom) e Layout
+  lib/orcamento.ts cálculo dos itens e do total
+```
+
+## Publicar no Easypanel
+
+1. **Banco:** no projeto, clique em **+ Serviço › Postgres**, nome `db`. Depois de criado, copie a
+   **URL de conexão interna** (algo como `postgres://postgres:SENHA@PROJETO_db:5432/PROJETO`).
+2. **Aplicativo:** **+ Serviço › Aplicativo**, nome `app`.
+   - **Fonte:** GitHub, este repositório, branch `main`.
+   - **Build:** Dockerfile (caminho `Dockerfile`).
+   - **Ambiente:**
+     ```
+     DATABASE_URL=<URL de conexão interna do passo 1>
+     SECRET_KEY=<texto longo e aleatório>
+     ADMIN_EMAIL=voce@suaempresa.com.br
+     ADMIN_PASSWORD=<senha forte>
+     ```
+   - **Domínios:** adicione um domínio apontando para a **porta 8000**. O Easypanel emite o HTTPS sozinho.
+   - Clique em **Implantar**.
+3. Abra o domínio e entre com o e-mail e a senha do passo 2.
+4. **Backup:** no serviço `db`, configure **Backups** para um armazenamento externo (S3, Backblaze B2 ou Cloudflare R2).
+
+As tabelas são criadas e os dados de exemplo são inseridos na primeira inicialização.
+
+**Segurança da VPS:** o painel do Easypanel também deve ficar atrás de um domínio com HTTPS e senha forte, em vez de
+`http://IP:3000`.
+
+## Rodar no computador
+
+Com Docker:
+
+```sh
+docker compose up --build        # http://localhost:8000  (admin@lajeflow.local / admin)
+```
+
+Sem Docker, em dois terminais:
+
+```sh
+cd backend && python -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/uvicorn app.main:app --reload          # API em :8000, banco SQLite local
+
+cd frontend && npm install && npm run dev        # telas em http://localhost:5173
+```
+
+Testes do backend: `cd backend && .venv/bin/pip install pytest httpx && .venv/bin/python -m pytest`
+
+## Limites conhecidos do MVP
+
+- **DWG** ainda não é lido diretamente: peça o DXF ao arquiteto ou use *Salvar como › DXF* no AutoCAD.
+  Próximo passo: converter DWG no servidor (ODA File Converter ou `cadcraft-cli convert`).
+- Paredes com **portas abertas** no desenho podem juntar dois ambientes. Fechar o vão com uma linha resolve.
+- Um usuário só (sem várias fábricas no mesmo sistema). Multiempresa entra na próxima fase.
+- O cálculo é uma **pré-verificação** pela tabela da fábrica; o projeto final precisa de engenheiro responsável (ART).
+- Os arquivos DXF não são guardados; só a geometria lida fica no orçamento.
+
+## Próximas etapas sugeridas
+
+1. Conversão de DWG no servidor
+2. Multiempresa (várias fábricas, vários usuários por fábrica)
+3. Edição de orçamento salvo e revisões
+4. Exportar a paginação em DXF para a fábrica abrir no AutoCAD
+5. Envio da proposta por WhatsApp e e-mail

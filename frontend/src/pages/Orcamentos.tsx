@@ -1,0 +1,56 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { api } from "../lib/api";
+import { STATUS_ROTULO } from "../lib/formato";
+import type { OrcamentoResumo, Status } from "../lib/tipos";
+import { TabelaOrcamentos } from "./Painel";
+
+const FILTROS: (Status | "todos")[] = ["todos", "rascunho", "enviado", "aprovado", "perdido"];
+
+export function Orcamentos() {
+  const [lista, setLista] = useState<OrcamentoResumo[] | null>(null);
+  const [filtro, setFiltro] = useState<Status | "todos">("todos");
+  const [busca, setBusca] = useState("");
+
+  useEffect(() => {
+    api.get<OrcamentoResumo[]>("/api/orcamentos").then(setLista).catch(() => setLista([]));
+  }, []);
+
+  const termo = busca.trim().toLowerCase();
+  const visiveis = (lista ?? []).filter(
+    (o) =>
+      (filtro === "todos" || o.status === filtro) &&
+      (!termo || `${o.cliente} ${o.obra} ${o.cidade}`.toLowerCase().includes(termo)),
+  );
+
+  return (
+    <>
+      <header className="topo">
+        <div>
+          <h1>Orçamentos</h1>
+          <p className="sub">{lista ? `${lista.length} no total` : "Carregando…"}</p>
+        </div>
+        <Link to="/orcamentos/novo" className="botao primario">Novo orçamento</Link>
+      </header>
+      <div className="filtros">
+        <div className="abas">
+          {FILTROS.map((f) => (
+            <button key={f} className={filtro === f ? "ativo" : ""} onClick={() => setFiltro(f)}>
+              {f === "todos" ? "Todos" : STATUS_ROTULO[f]}
+            </button>
+          ))}
+        </div>
+        <input
+          id="busca-orcamentos"
+          type="search"
+          placeholder="Buscar cliente, obra ou cidade"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+        />
+      </div>
+      <section className="bloco">
+        {visiveis.length ? <TabelaOrcamentos lista={visiveis} /> : <p className="vazio">Nenhum orçamento encontrado.</p>}
+      </section>
+    </>
+  );
+}

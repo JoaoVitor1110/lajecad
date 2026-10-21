@@ -1,0 +1,46 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import models  # noqa: F401  (registra as tabelas)
+from .config import APP_NAME, STATIC_DIR
+from .db import Base, SessionLocal, engine
+from .routers import auth, cadastros, orcamentos, projeto
+from .seed import seed
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    Base.metadata.create_all(engine)
+    with SessionLocal() as db:
+        seed(db)
+    yield
+
+
+app = FastAPI(title=APP_NAME, lifespan=lifespan)
+
+app.include_router(auth.router)
+app.include_router(projeto.router)
+app.include_router(cadastros.router)
+app.include_router(orcamentos.router)
+
+
+@app.get("/api/saude")
+def saude():
+    return {"ok": True, "app": APP_NAME}
+
+
+# Frontend React compilado (pasta static). Qualquer rota fora de /api devolve o index.html.
+if (STATIC_DIR / "index.html").exists():
+    app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="assets")
+
+    @app.get("/{caminho:path}", include_in_schema=False)
+    def spa(caminho: str):
+        if caminho.startswith("api/"):
+            return JSONResponse({"detail": "Rota não encontrada."}, status_code=404)
+        arquivo = STATIC_DIR / caminho
+        if caminho and arquivo.is_file() and STATIC_DIR in arquivo.resolve().parents:
+            return FileResponse(arquivo)
+        return FileResponse(STATIC_DIR / "index.html")

@@ -1,0 +1,23 @@
+# Para rodar tudo localmente: docker compose up --build  ->  http://localhost:8000
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: lajes
+      POSTGRES_PASSWORD: lajes
+      POSTGRES_DB: lajes
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://lajes:lajes@db:5432/lajes
+      SECRET_KEY: chave-local-de-desenvolvimento
+      ADMIN_EMAIL: admin@lajeflow.local
+      ADMIN_PASSWORD: admin
+    depends_on:
+      - db
+volumes:
+  dbdata:
