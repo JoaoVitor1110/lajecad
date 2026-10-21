@@ -5,14 +5,14 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ..auth import usuario_atual
+from ..auth import Sessao, sessao_empresa
 from ..config import MAX_UPLOAD_MB, SAMPLES_DIR
 from ..db import get_db
 from ..dxf_import import ErroDXF, importar_dxf
 from ..models import Configuracao, SistemaLaje
 from ..paginacao import paginar_painel, resumo_vigotas
 
-router = APIRouter(prefix="/api/projeto", tags=["projeto"], dependencies=[Depends(usuario_atual)])
+router = APIRouter(prefix="/api/projeto", tags=["projeto"], dependencies=[Depends(sessao_empresa)])
 
 EXEMPLO = SAMPLES_DIR / "casa_exemplo.dxf"
 
@@ -57,9 +57,9 @@ class PaginacaoEntrada(BaseModel):
 
 
 @router.post("/paginar")
-def paginar(dados: PaginacaoEntrada, db: Session = Depends(get_db)):
-    calculo = db.get(Configuracao, 1).dados["calculo"]
-    sistemas = {s.id: s for s in db.query(SistemaLaje).all()}
+def paginar(dados: PaginacaoEntrada, sessao: Sessao = Depends(sessao_empresa), db: Session = Depends(get_db)):
+    calculo = db.query(Configuracao).filter(Configuracao.empresa_id == sessao.empresa_id).one().dados["calculo"]
+    sistemas = {s.id: s for s in db.query(SistemaLaje).filter(SistemaLaje.empresa_id == sessao.empresa_id)}
     saida = []
     for painel in dados.paineis:
         sistema = sistemas.get(painel.sistema_id)

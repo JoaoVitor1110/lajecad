@@ -1,8 +1,16 @@
 """Dados iniciais. Os preços são valores de exemplo: cada fábrica ajusta os seus na tela de Sistemas & Preços."""
 
+import copy
+import logging
+
 from sqlalchemy.orm import Session
 
-from .models import Configuracao, SistemaLaje
+from .auth import gerar_hash
+from .config import (ADMIN_EMAIL, ADMIN_NOME, ADMIN_PASSWORD, RESET_ADMIN_PASSWORD, SECRET_KEY,
+                     SECRET_KEY_PADRAO)
+from .models import Configuracao, Empresa, SistemaLaje, Usuario
+
+log = logging.getLogger("lajecad")
 
 SISTEMAS_EXEMPLO = [
     dict(nome="Treliçada H8 · EPS", altura_cm=12, enchimento="EPS", intereixo_m=0.42, comp_bloco_m=1.00,
@@ -47,9 +55,34 @@ CONFIG_PADRAO = {
 }
 
 
-def seed(db: Session) -> None:
-    if db.query(SistemaLaje).count() == 0:
-        db.add_all(SistemaLaje(**s) for s in SISTEMAS_EXEMPLO)
-    if db.get(Configuracao, 1) is None:
-        db.add(Configuracao(id=1, dados=CONFIG_PADRAO))
+def provisionar_empresa(db: Session, nome: str, cnpj: str = "", plano: str = "basico") -> Empresa:
+    """Cria a fábrica com os sistemas de laje e a configuração de exemplo. Não faz commit."""
+    empresa = Empresa(nome=nome.strip(), cnpj=cnpj.strip(), plano=plano, ativa=True)
+    db.add(empresa)
+    db.flush()
+    db.add_all(SistemaLaje(empresa_id=empresa.id, **s) for s in SISTEMAS_EXEMPLO)
+    dados = copy.deepcopy(CONFIG_PADRAO)
+    dados["fabrica"]["nome"] = empresa.nome
+    if empresa.cnpj:
+        dados["fabrica"]["cnpj"] = empresa.cnpj
+    db.add(Configuracao(empresa_id=empresa.id, dados=dados))
+    return empresa
+
+
+def garantir_superadmin(db: Session) -> None:
+    """Cria o super administrador definido nas variáveis de ambiente, se ainda não existir."""
+    email = ADMIN_EMAIL.strip().lower()
+    if not email:
+        return
+    if SECRET_KEY == SECRET_KEY_PADRAO or ADMIN_PASSWORD == "admin":
+        log.warning("SECRET_KEY ou ADMIN_PASSWORD estão com o valor padrão. Defina valores fortes em produção.")
+    usuario = db.query(Usuario).filter(Usuario.email == email).one_or_none()
+    if usuario is None:
+        db.add(Usuario(nome=ADMIN_NOME, email=email, senha_hash=gerar_hash(ADMIN_PASSWORD),
+                       papel="dono", superadmin=True, ativo=True))
+    elif RESET_ADMIN_PASSWORD:
+        usuario.senha_hash = gerar_hash(ADMIN_PASSWORD)
+        usuario.superadmin = True
+        usuario.ativo = True
+        usuario.token_versao += 1
     db.commit()

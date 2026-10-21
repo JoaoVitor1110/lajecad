@@ -94,6 +94,8 @@ export type Status = "rascunho" | "enviado" | "aprovado" | "perdido";
 
 export interface OrcamentoResumo {
   id: number;
+  numero: number;
+  autor: string | null;
   cliente: string;
   obra: string;
   cidade: string;
@@ -134,4 +136,36 @@ export interface DadosOrcamento {
 
 export interface OrcamentoCompleto extends OrcamentoResumo {
   dados: DadosOrcamento;
+}
+
+export type Papel = "dono" | "gerente" | "vendedor" | "visualizador";
+
+export interface Perfil {
+  usuario: { id: number; nome: string; email: string; papel: Papel | "superadmin"; superadmin: boolean };
+  empresa: { id: number; nome: string; plano: Plano } | null;
+  permissoes: string[];
+}
+
+export type Plano = "basico" | "profissional" | "fabrica";
+
+export interface UsuarioResumo {
+  id: number;
+  nome: string;
+  email: string;
+  papel: Papel;
+  ativo: boolean;
+  pendente: boolean;
+  ultimo_acesso: string | null;
+  criado_em: string;
+}
+
+export interface EmpresaResumo {
+  id: number;
+  nome: string;
+  cnpj: string;
+  plano: Plano;
+  ativa: boolean;
+  criado_em: string;
+  usuarios: number;
+  orcamentos: number;
 }

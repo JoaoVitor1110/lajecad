@@ -34,7 +34,7 @@ async function requisicao<T>(metodo: string, caminho: string, corpo?: unknown): 
     body = JSON.stringify(corpo);
   }
   const resp = await fetch(caminho, { method: metodo, headers, body });
-  if (resp.status === 401 && !caminho.endsWith("/login")) {
+  if (resp.status === 401 && token && !caminho.endsWith("/login")) {
     salvarToken(null);
     window.location.assign("/login");
   }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { useSessao } from "../lib/sessao";
 import type { Configuracao } from "../lib/tipos";
 
 type Secao = keyof Configuracao;
@@ -32,6 +33,7 @@ const ROTULOS: Record<Secao, { titulo: string; campos: Record<string, string> }>
 };
 
 export function Configuracoes() {
+  const pode = useSessao().pode("config.editar");
   const [cfg, setCfg] = useState<Configuracao | null>(null);
   const [msg, setMsg] = useState("");
 
@@ -59,9 +61,11 @@ export function Configuracoes() {
       <header className="topo">
         <div>
           <h1>Configurações</h1>
-          <p className="sub">Dados da fábrica, preços gerais e regras de cálculo.</p>
+          <p className="sub">
+            {pode ? "Dados da fábrica, preços gerais e regras de cálculo." : "Só o dono e o gerente alteram as configurações."}
+          </p>
         </div>
-        <button className="primario">Salvar</button>
+        {pode && <button className="primario">Salvar</button>}
       </header>
       {msg && <p className="sucesso">{msg}</p>}
       {(Object.keys(ROTULOS) as Secao[]).map((secao) => (
@@ -75,12 +79,13 @@ export function Configuracoes() {
                 <label key={campo} className={longo ? "largo" : ""}>
                   {rotulo}
                   {longo ? (
-                    <textarea id={`${secao}-${campo}`} rows={3} value={String(valor ?? "")} onChange={(e) => alterar(secao, campo, e.target.value)} />
+                    <textarea id={`${secao}-${campo}`} rows={3} readOnly={!pode} value={String(valor ?? "")} onChange={(e) => alterar(secao, campo, e.target.value)} />
                   ) : (
                     <input
                       id={`${secao}-${campo}`}
                       type={typeof valor === "number" ? "number" : "text"}
                       step="any"
+                      readOnly={!pode}
                       value={String(valor ?? "")}
                       onChange={(e) => alterar(secao, campo, e.target.value)}
                     />

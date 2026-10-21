@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
-import { brl, data, num, STATUS_ROTULO } from "../lib/formato";
+import { brl, data, num, numeroOrcamento, STATUS_ROTULO } from "../lib/formato";
+import { useSessao } from "../lib/sessao";
 import type { OrcamentoResumo } from "../lib/tipos";
 
 export function Painel() {
+  const { perfil, pode } = useSessao();
   const [lista, setLista] = useState<OrcamentoResumo[] | null>(null);
 
   useEffect(() => {
@@ -23,9 +25,9 @@ export function Painel() {
       <header className="topo">
         <div>
           <h1>Painel</h1>
-          <p className="sub">Resumo dos orçamentos da fábrica</p>
+          <p className="sub">Olá, {perfil?.usuario.nome.split(" ")[0]}. Resumo dos orçamentos da {perfil?.empresa?.nome}.</p>
         </div>
-        <Link to="/orcamentos/novo" className="botao primario">Novo orçamento</Link>
+        {pode("orcamentos.editar") && <Link to="/orcamentos/novo" className="botao primario">Novo orçamento</Link>}
       </header>
 
       <section className="indicadores">
@@ -53,7 +55,7 @@ export function Painel() {
           <div className="vazio">
             <p>Nenhum orçamento ainda.</p>
             <p>Comece enviando o DXF de um projeto, ou use a planta de exemplo para ver o fluxo completo.</p>
-            <Link to="/orcamentos/novo" className="botao primario">Criar o primeiro orçamento</Link>
+            {pode("orcamentos.editar") && <Link to="/orcamentos/novo" className="botao primario">Criar o primeiro orçamento</Link>}
           </div>
         ) : (
           <TabelaOrcamentos lista={lista.slice(0, 8)} />
@@ -73,6 +75,7 @@ export function TabelaOrcamentos({ lista }: { lista: OrcamentoResumo[] }) {
             <th>Cliente</th>
             <th>Obra</th>
             <th>Data</th>
+            <th>Por</th>
             <th className="dir">Área</th>
             <th className="dir">Total</th>
             <th>Status</th>
@@ -81,10 +84,11 @@ export function TabelaOrcamentos({ lista }: { lista: OrcamentoResumo[] }) {
         <tbody>
           {lista.map((o) => (
             <tr key={o.id}>
-              <td className="mono"><Link to={`/orcamentos/${o.id}`}>#{String(o.id).padStart(4, "0")}</Link></td>
+              <td className="mono"><Link to={`/orcamentos/${o.id}`}>{numeroOrcamento(o.numero)}</Link></td>
               <td><Link to={`/orcamentos/${o.id}`}>{o.cliente}</Link></td>
               <td>{o.obra || "—"}</td>
               <td>{data(o.criado_em)}</td>
+              <td>{o.autor ?? "—"}</td>
               <td className="dir mono">{num(o.area_m2)} m²</td>
               <td className="dir mono">{brl(o.total)}</td>
               <td><span className={`selo ${o.status}`}>{STATUS_ROTULO[o.status]}</span></td>

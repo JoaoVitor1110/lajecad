@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { STATUS_ROTULO } from "../lib/formato";
+import { useSessao } from "../lib/sessao";
 import type { OrcamentoResumo, Status } from "../lib/tipos";
 import { TabelaOrcamentos } from "./Painel";
 
 const FILTROS: (Status | "todos")[] = ["todos", "rascunho", "enviado", "aprovado", "perdido"];
 
 export function Orcamentos() {
+  const { pode } = useSessao();
   const [lista, setLista] = useState<OrcamentoResumo[] | null>(null);
   const [filtro, setFiltro] = useState<Status | "todos">("todos");
   const [busca, setBusca] = useState("");
@@ -20,7 +22,7 @@ export function Orcamentos() {
   const visiveis = (lista ?? []).filter(
     (o) =>
       (filtro === "todos" || o.status === filtro) &&
-      (!termo || `${o.cliente} ${o.obra} ${o.cidade}`.toLowerCase().includes(termo)),
+      (!termo || `${o.numero} ${o.cliente} ${o.obra} ${o.cidade} ${o.autor ?? ""}`.toLowerCase().includes(termo)),
   );
 
   return (
@@ -30,7 +32,7 @@ export function Orcamentos() {
           <h1>Orçamentos</h1>
           <p className="sub">{lista ? `${lista.length} no total` : "Carregando…"}</p>
         </div>
-        <Link to="/orcamentos/novo" className="botao primario">Novo orçamento</Link>
+        {pode("orcamentos.editar") && <Link to="/orcamentos/novo" className="botao primario">Novo orçamento</Link>}
       </header>
       <div className="filtros">
         <div className="abas">

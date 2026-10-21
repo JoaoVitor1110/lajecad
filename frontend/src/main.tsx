@@ -2,41 +2,63 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
-import { lerToken } from "./lib/api";
+import { SessaoProvider, useSessao } from "./lib/sessao";
 import { Login } from "./pages/Login";
+import { Cadastro } from "./pages/Cadastro";
+import { DefinirSenha } from "./pages/DefinirSenha";
 import { Painel } from "./pages/Painel";
 import { Orcamentos } from "./pages/Orcamentos";
 import { NovoOrcamento } from "./pages/NovoOrcamento";
 import { OrcamentoDetalhe } from "./pages/OrcamentoDetalhe";
 import { Sistemas } from "./pages/Sistemas";
 import { Configuracoes } from "./pages/Configuracoes";
+import { Usuarios } from "./pages/Usuarios";
+import { Conta } from "./pages/Conta";
+import { Empresas } from "./pages/Empresas";
 import "./styles.css";
 
-function Protegido({ children }: { children: React.ReactNode }) {
-  return lerToken() ? <>{children}</> : <Navigate to="/login" replace />;
+function Protegido() {
+  const { perfil, carregando } = useSessao();
+  if (carregando) return <p className="carregando tela-cheia">Carregando…</p>;
+  if (!perfil) return <Navigate to="/login" replace />;
+  return <Layout />;
+}
+
+/** Telas que dependem de estar dentro de uma fábrica. O administrador fora de uma fábrica vai para Empresas. */
+function DaFabrica({ children, permissao }: { children: React.ReactNode; permissao?: string }) {
+  const { perfil, pode } = useSessao();
+  if (!perfil?.empresa) return <Navigate to="/admin" replace />;
+  if (permissao && !pode(permissao)) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
+function SoAdmin({ children }: { children: React.ReactNode }) {
+  const { perfil } = useSessao();
+  return perfil?.usuario.superadmin ? <>{children}</> : <Navigate to="/" replace />;
 }
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route
-          element={
-            <Protegido>
-              <Layout />
-            </Protegido>
-          }
-        >
-          <Route index element={<Painel />} />
-          <Route path="orcamentos" element={<Orcamentos />} />
-          <Route path="orcamentos/novo" element={<NovoOrcamento />} />
-          <Route path="orcamentos/:id" element={<OrcamentoDetalhe />} />
-          <Route path="sistemas" element={<Sistemas />} />
-          <Route path="configuracoes" element={<Configuracoes />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <SessaoProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/cadastro" element={<Cadastro />} />
+          <Route path="/definir-senha" element={<DefinirSenha />} />
+          <Route element={<Protegido />}>
+            <Route index element={<DaFabrica><Painel /></DaFabrica>} />
+            <Route path="orcamentos" element={<DaFabrica><Orcamentos /></DaFabrica>} />
+            <Route path="orcamentos/novo" element={<DaFabrica permissao="orcamentos.editar"><NovoOrcamento /></DaFabrica>} />
+            <Route path="orcamentos/:id" element={<DaFabrica><OrcamentoDetalhe /></DaFabrica>} />
+            <Route path="sistemas" element={<DaFabrica><Sistemas /></DaFabrica>} />
+            <Route path="configuracoes" element={<DaFabrica><Configuracoes /></DaFabrica>} />
+            <Route path="usuarios" element={<DaFabrica permissao="usuarios.gerenciar"><Usuarios /></DaFabrica>} />
+            <Route path="conta" element={<Conta />} />
+            <Route path="admin" element={<SoAdmin><Empresas /></SoAdmin>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </SessaoProvider>
   </React.StrictMode>,
 );

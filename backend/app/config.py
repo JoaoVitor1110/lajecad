@@ -13,10 +13,27 @@ if DATABASE_URL.startswith("postgres://"):
 elif DATABASE_URL.startswith("postgresql://"):
     DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
 
-SECRET_KEY = os.getenv("SECRET_KEY", "troque-esta-chave-em-producao")
+SECRET_KEY_PADRAO = "troque-esta-chave-em-producao"
+SECRET_KEY = os.getenv("SECRET_KEY", SECRET_KEY_PADRAO)
+TOKEN_HOURS = int(os.getenv("TOKEN_HOURS", "12"))
+
+
+def _sim(nome: str, padrao: str = "false") -> bool:
+    return os.getenv(nome, padrao).strip().lower() in ("1", "true", "sim", "yes")
+
+
+# Super administrador (você): criado na primeira inicialização com estes dados.
+# Depois disso a senha é trocada pelo próprio sistema; RESET_ADMIN_PASSWORD=true força a senha da variável.
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@lajecad.local")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin")
-TOKEN_HOURS = int(os.getenv("TOKEN_HOURS", "12"))
+ADMIN_NOME = os.getenv("ADMIN_NOME", "Administrador")
+RESET_ADMIN_PASSWORD = _sim("RESET_ADMIN_PASSWORD")
+
+# Permite que qualquer fábrica crie a própria conta pela tela de cadastro (plano básico)
+PERMITIR_CADASTRO = _sim("PERMITIR_CADASTRO")
+
+CONVITE_DIAS = int(os.getenv("CONVITE_DIAS", "7"))
+REDEFINICAO_HORAS = int(os.getenv("REDEFINICAO_HORAS", "48"))
 
 STATIC_DIR = Path(os.getenv("STATIC_DIR", BASE_DIR.parent / "static"))
 SAMPLES_DIR = BASE_DIR / "samples"

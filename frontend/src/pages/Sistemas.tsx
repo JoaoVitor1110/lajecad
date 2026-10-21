@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { useSessao } from "../lib/sessao";
 import type { Sistema } from "../lib/tipos";
 
 type Campo = { chave: keyof Sistema; rotulo: string; tipo: "texto" | "numero"; passo?: string };
@@ -22,6 +23,7 @@ const NOVO: Omit<Sistema, "id"> = {
 };
 
 export function Sistemas() {
+  const pode = useSessao().pode("precos.editar");
   const [lista, setLista] = useState<Sistema[]>([]);
   const [editados, setEditados] = useState<Set<number>>(new Set());
   const [msg, setMsg] = useState("");
@@ -60,12 +62,18 @@ export function Sistemas() {
           <h1>Sistemas & preços</h1>
           <p className="sub">Tipos de laje que a fábrica vende, com a tabela técnica e os preços de cada um.</p>
         </div>
-        <div className="acoes">
-          <button onClick={adicionar}>Adicionar sistema</button>
-          <button className="primario" disabled={editados.size === 0} onClick={salvar}>Salvar alterações</button>
-        </div>
+        {pode && (
+          <div className="acoes">
+            <button onClick={adicionar}>Adicionar sistema</button>
+            <button className="primario" disabled={editados.size === 0} onClick={salvar}>Salvar alterações</button>
+          </div>
+        )}
       </header>
-      <p className="aviso">Os valores iniciais são exemplos. Substitua pela tabela técnica e pelos preços da sua fábrica.</p>
+      {pode ? (
+        <p className="aviso">Os valores iniciais são exemplos. Substitua pela tabela técnica e pelos preços da sua fábrica.</p>
+      ) : (
+        <p className="sub">Só o dono e o gerente alteram preços. Você está vendo a tabela atual.</p>
+      )}
       {msg && <p className="sucesso">{msg}</p>}
       <section className="bloco">
         <div className="tabela-rolagem">
@@ -89,10 +97,11 @@ export function Sistemas() {
                         value={String(s[c.chave])}
                         onChange={(e) => alterar(s.id, c, e.target.value)}
                         className={c.tipo === "numero" ? "mono" : ""}
+                        readOnly={!pode}
                       />
                     </td>
                   ))}
-                  <td><button className="perigo pequeno" onClick={() => remover(s.id)}>Remover</button></td>
+                  <td>{pode && <button className="perigo pequeno" onClick={() => remover(s.id)}>Remover</button>}</td>
                 </tr>
               ))}
             </tbody>

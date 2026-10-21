@@ -2,15 +2,18 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..auth import usuario_atual
+from ..auth import Sessao, exigir, sessao_empresa
 from ..db import get_db
-from ..models import Orcamento
+from ..models import Orcamento, Usuario
 
-router = APIRouter(prefix="/api/orcamentos", tags=["orcamentos"], dependencies=[Depends(usuario_atual)])
+router = APIRouter(prefix="/api/orcamentos", tags=["orcamentos"])
 
 Status = Literal["rascunho", "enviado", "aprovado", "perdido"]
+editar = exigir("orcamentos.editar")
 
 
 class OrcamentoEntrada(BaseModel):
@@ -28,61 +31,80 @@ class StatusEntrada(BaseModel):
     status: Status
 
 
-def _resumo(o: Orcamento) -> dict:
+def _resumo(o: Orcamento, autor: str | None = None) -> dict:
     return {
-        "id": o.id, "cliente": o.cliente, "obra": o.obra, "cidade": o.cidade, "telefone": o.telefone,
-        "status": o.status, "area_m2": o.area_m2, "total": o.total,
+        "id": o.id, "numero": o.numero, "cliente": o.cliente, "obra": o.obra, "cidade": o.cidade,
+        "telefone": o.telefone, "status": o.status, "area_m2": o.area_m2, "total": o.total, "autor": autor,
         "criado_em": o.criado_em.isoformat(), "atualizado_em": o.atualizado_em.isoformat(),
     }
 
 
+def _orcamento(db: Session, sessao: Sessao, orcamento_id: int) -> Orcamento:
+    o = db.get(Orcamento, orcamento_id)
+    if o is None or o.empresa_id != sessao.empresa_id:
+        raise HTTPException(404, "Orçamento não encontrado.")
+    return o
+
+
+def _autor(db: Session, o: Orcamento) -> str | None:
+    u = db.get(Usuario, o.criado_por_id) if o.criado_por_id else None
+    return u.nome if u else None
+
+
 @router.get("")
-def listar(db: Session = Depends(get_db)):
-    return [_resumo(o) for o in db.query(Orcamento).order_by(Orcamento.id.desc())]
+def listar(sessao: Sessao = Depends(sessao_empresa), db: Session = Depends(get_db)):
+    linhas = (db.query(Orcamento, Usuario.nome)
+              .outerjoin(Usuario, Usuario.id == Orcamento.criado_por_id)
+              .filter(Orcamento.empresa_id == sessao.empresa_id)
+              .order_by(Orcamento.numero.desc()))
+    return [_resumo(o, autor) for o, autor in linhas]
 
 
 @router.get("/{orcamento_id}")
-def detalhar(orcamento_id: int, db: Session = Depends(get_db)):
-    o = db.get(Orcamento, orcamento_id)
-    if o is None:
-        raise HTTPException(404, "Orçamento não encontrado.")
-    return {**_resumo(o), "dados": o.dados}
+def detalhar(orcamento_id: int, sessao: Sessao = Depends(sessao_empresa), db: Session = Depends(get_db)):
+    o = _orcamento(db, sessao, orcamento_id)
+    return {**_resumo(o, _autor(db, o)), "dados": o.dados}
 
 
 @router.post("")
-def criar(dados: OrcamentoEntrada, db: Session = Depends(get_db)):
-    o = Orcamento(**dados.model_dump())
-    db.add(o)
-    db.commit()
-    return {**_resumo(o), "dados": o.dados}
+def criar(dados: OrcamentoEntrada, sessao: Sessao = Depends(editar), db: Session = Depends(get_db)):
+    for _tentativa in range(3):  # dois usuários salvando ao mesmo tempo podem disputar o mesmo número
+        numero = (db.query(func.max(Orcamento.numero)).filter(Orcamento.empresa_id == sessao.empresa_id)
+                  .scalar() or 0) + 1
+        o = Orcamento(empresa_id=sessao.empresa_id, numero=numero, criado_por_id=sessao.usuario.id,
+                      **dados.model_dump())
+        db.add(o)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            continue
+        return {**_resumo(o, sessao.usuario.nome), "dados": o.dados}
+    raise HTTPException(409, "Não foi possível numerar o orçamento. Tente salvar de novo.")
 
 
 @router.put("/{orcamento_id}")
-def atualizar(orcamento_id: int, dados: OrcamentoEntrada, db: Session = Depends(get_db)):
-    o = db.get(Orcamento, orcamento_id)
-    if o is None:
-        raise HTTPException(404, "Orçamento não encontrado.")
+def atualizar(orcamento_id: int, dados: OrcamentoEntrada, sessao: Sessao = Depends(editar),
+              db: Session = Depends(get_db)):
+    o = _orcamento(db, sessao, orcamento_id)
     for k, v in dados.model_dump().items():
         setattr(o, k, v)
     db.commit()
-    return {**_resumo(o), "dados": o.dados}
+    return {**_resumo(o, _autor(db, o)), "dados": o.dados}
 
 
 @router.patch("/{orcamento_id}/status")
-def mudar_status(orcamento_id: int, dados: StatusEntrada, db: Session = Depends(get_db)):
-    o = db.get(Orcamento, orcamento_id)
-    if o is None:
-        raise HTTPException(404, "Orçamento não encontrado.")
+def mudar_status(orcamento_id: int, dados: StatusEntrada, sessao: Sessao = Depends(editar),
+                 db: Session = Depends(get_db)):
+    o = _orcamento(db, sessao, orcamento_id)
     o.status = dados.status
     db.commit()
-    return _resumo(o)
+    return _resumo(o, _autor(db, o))
 
 
 @router.delete("/{orcamento_id}")
-def excluir(orcamento_id: int, db: Session = Depends(get_db)):
-    o = db.get(Orcamento, orcamento_id)
-    if o is None:
-        raise HTTPException(404, "Orçamento não encontrado.")
+def excluir(orcamento_id: int, sessao: Sessao = Depends(editar), db: Session = Depends(get_db)):
+    o = _orcamento(db, sessao, orcamento_id)
     db.delete(o)
     db.commit()
     return {"ok": True}

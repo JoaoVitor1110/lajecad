@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PlantaSVG, type EstiloAmbiente } from "../components/PlantaSVG";
 import { api } from "../lib/api";
-import { brl, corSistema, data, num, STATUS_ROTULO } from "../lib/formato";
+import { brl, corSistema, data, num, numeroOrcamento, STATUS_ROTULO } from "../lib/formato";
+import { useSessao } from "../lib/sessao";
 import type { OrcamentoCompleto, Status } from "../lib/tipos";
 
 const STATUS: Status[] = ["rascunho", "enviado", "aprovado", "perdido"];
@@ -11,6 +12,7 @@ const STATUS: Status[] = ["rascunho", "enviado", "aprovado", "perdido"];
 export function OrcamentoDetalhe() {
   const { id } = useParams();
   const navegar = useNavigate();
+  const { pode } = useSessao();
   const [o, setO] = useState<OrcamentoCompleto | null>(null);
   const [erro, setErro] = useState("");
 
@@ -24,7 +26,8 @@ export function OrcamentoDetalhe() {
   const { dados } = o;
   const f = dados.config.fabrica;
   const c = dados.config.comercial;
-  const numero = String(o.id).padStart(4, "0");
+  const numero = numeroOrcamento(o.numero);
+  const editavel = pode("orcamentos.editar");
   const validade = new Date(new Date(o.criado_em).getTime() + c.validade_dias * 86400000).toISOString();
 
   const estilos: Record<string, EstiloAmbiente> = {};
@@ -47,15 +50,19 @@ export function OrcamentoDetalhe() {
     <>
       <header className="topo nao-imprimir">
         <div>
-          <p className="migalha"><Link to="/orcamentos">Orçamentos</Link> / #{numero}</p>
+          <p className="migalha"><Link to="/orcamentos">Orçamentos</Link> / {numero}{o.autor && ` · por ${o.autor}`}</p>
           <h1>{o.cliente}</h1>
         </div>
         <div className="acoes">
-          <div className="abas">
-            {STATUS.map((s) => (
-              <button key={s} className={o.status === s ? "ativo" : ""} onClick={() => mudarStatus(s)}>{STATUS_ROTULO[s]}</button>
-            ))}
-          </div>
+          {editavel ? (
+            <div className="abas">
+              {STATUS.map((s) => (
+                <button key={s} className={o.status === s ? "ativo" : ""} onClick={() => mudarStatus(s)}>{STATUS_ROTULO[s]}</button>
+              ))}
+            </div>
+          ) : (
+            <span className={`selo ${o.status}`}>{STATUS_ROTULO[o.status]}</span>
+          )}
           <button className="primario" onClick={() => window.print()}>Imprimir / PDF</button>
         </div>
       </header>
@@ -69,7 +76,7 @@ export function OrcamentoDetalhe() {
           </div>
           <div className="proposta-num">
             <span>Proposta</span>
-            <strong>Nº {numero}</strong>
+            <strong>Nº {numero.slice(1)}</strong>
             <span>Emitida em {data(o.criado_em)}</span>
             <span>Válida até {data(validade)}</span>
           </div>
@@ -153,9 +160,11 @@ export function OrcamentoDetalhe() {
         </section>
       </article>
 
-      <p className="nao-imprimir excluir">
-        <button className="perigo" onClick={excluir}>Excluir orçamento</button>
-      </p>
+      {editavel && (
+        <p className="nao-imprimir excluir">
+          <button className="perigo" onClick={excluir}>Excluir orçamento</button>
+        </p>
+      )}
     </>
   );
 }

@@ -7,7 +7,9 @@ ambientes, pagina as vigotas no sentido do menor vão, calcula os quantitativos 
 
 ## O que o MVP faz
 
-- **Login** com usuário administrador (configurado por variável de ambiente)
+- **Várias fábricas no mesmo sistema**, cada uma com seus usuários, preços e orçamentos, totalmente separados
+- **Usuários com papéis** (dono, gerente, vendedor, visualizador), convite por link e troca de senha
+- **Área do administrador** para criar fábricas, mudar plano, suspender e acessar uma fábrica para dar suporte
 - **Importação de DXF:** lê linhas, polilinhas, arcos e blocos; detecta a unidade (mm, cm ou m); encontra os ambientes
   fechados e o nome de cada um pelo texto da planta
 - **Seleção das lajes** clicando na planta, com sistema e direção das vigotas por ambiente
@@ -27,7 +29,8 @@ Os preços e parâmetros iniciais são **exemplos**. Cada fábrica ajusta os seu
 | Parte | Tecnologia |
 |---|---|
 | Backend | Python 3.12, FastAPI, ezdxf (DXF), Shapely (geometria) |
-| Banco | PostgreSQL (SQLite automático em desenvolvimento) |
+| Banco | PostgreSQL com migrações Alembic (SQLite automático em desenvolvimento) |
+| Senhas | Argon2id; sessões com JWT que expiram e caem ao trocar a senha |
 | Frontend | React 18 + TypeScript + Vite |
 | Deploy | Uma imagem Docker: o FastAPI serve a API em `/api` e as telas |
 
@@ -35,13 +38,46 @@ Os preços e parâmetros iniciais são **exemplos**. Cada fábrica ajusta os seu
 backend/app/
   dxf_import.py    leitura do DXF e detecção dos ambientes
   paginacao.py     distribuição das vigotas e quantitativos
-  routers/         rotas da API (auth, projeto, cadastros, orcamentos)
-  seed.py          sistemas e configurações de exemplo
+  auth.py          senhas, sessões, papéis e permissões
+  contas.py        convites, links de senha e limite de usuários por plano
+  migrations/      migrações do banco (Alembic), aplicadas sozinhas ao iniciar
+  routers/         rotas da API (auth, projeto, cadastros, orcamentos, usuarios, admin)
+  seed.py          dados de exemplo de cada fábrica nova e criação do administrador
 frontend/src/
   pages/           telas (NovoOrcamento é o assistente principal)
-  components/      PlantaSVG (planta com zoom) e Layout
+  components/      PlantaSVG (planta com zoom), Layout e LinkGerado (convites)
+  lib/sessao.tsx   usuário logado, fábrica atual e permissões
   lib/orcamento.ts cálculo dos itens e do total
 ```
+
+## Fábricas, usuários e papéis
+
+Tudo fica no PostgreSQL. Cada fábrica é uma **empresa**; sistemas de laje, configurações e orçamentos têm `empresa_id`,
+e toda consulta filtra pela fábrica do usuário logado. A fábrica vem da sessão, nunca de um parâmetro da tela.
+
+| Papel | Pode |
+|---|---|
+| **Dono** | Tudo, inclusive convidar e desativar usuários |
+| **Gerente** | Orçamentos, preços e configurações |
+| **Vendedor** | Criar, enviar e mudar o status de orçamentos |
+| **Visualizador** | Só consultar |
+
+| Plano | Usuários ativos |
+|---|---|
+| Básico | até 2 |
+| Profissional | até 5 |
+| Fábrica | sem limite |
+
+- **Administrador do LajeCAD (você):** criado na primeira inicialização com `ADMIN_EMAIL` e `ADMIN_PASSWORD`. Entra em
+  *Empresas (admin)*, cria fábricas, muda plano, suspende e usa **Acessar** para entrar numa fábrica como suporte.
+- **Convites:** ao criar uma fábrica (ou ao convidar alguém em *Usuários*) o sistema gera um link de uso único, que vale
+  7 dias. Copie e mande por WhatsApp ou e-mail. A pessoa abre o link, cria a senha e já entra.
+- **Esqueceu a senha:** o dono gera um *Link de nova senha* em *Usuários* (vale 48 horas). Para o administrador,
+  `RESET_ADMIN_PASSWORD=true` volta a senha para a de `ADMIN_PASSWORD` na próxima inicialização.
+- **Cadastro aberto (opcional):** com `PERMITIR_CADASTRO=true`, a tela de login mostra *Criar conta* e qualquer fábrica
+  se cadastra sozinha no plano Básico.
+- **Segurança:** senhas guardadas só como hash Argon2id; trocar a senha ou desativar o usuário derruba as sessões abertas;
+  8 senhas erradas seguidas bloqueiam o e-mail por 15 minutos; fábrica suspensa perde o acesso na hora.
 
 ## Publicar no Easypanel
 
@@ -55,14 +91,21 @@ frontend/src/
      DATABASE_URL=<URL de conexão interna do passo 1>
      SECRET_KEY=<texto longo e aleatório>
      ADMIN_EMAIL=voce@suaempresa.com.br
+     ADMIN_NOME=Seu nome
      ADMIN_PASSWORD=<senha forte>
      ```
+     Opcionais: `PERMITIR_CADASTRO=true` (cadastro aberto), `RESET_ADMIN_PASSWORD=true` (recuperar a senha do admin).
    - **Domínios:** adicione um domínio apontando para a **porta 8000**. O Easypanel emite o HTTPS sozinho.
    - Clique em **Implantar**.
-3. Abra o domínio e entre com o e-mail e a senha do passo 2.
+3. Abra o domínio e entre com o e-mail e a senha do passo 2. Você cai em *Empresas*: crie a primeira fábrica e mande o
+   link de convite para o dono.
 4. **Backup:** no serviço `db`, configure **Backups** para um armazenamento externo (S3, Backblaze B2 ou Cloudflare R2).
 
-As tabelas são criadas e os dados de exemplo são inseridos na primeira inicialização.
+As migrações do banco rodam sozinhas a cada inicialização. Quem já tinha implantado a versão de uma fábrica só não
+perde nada: os dados antigos passam para a empresa *Minha fábrica*, que você acessa por *Empresas* para convidar o dono.
+
+Para gerar o `SECRET_KEY`: `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Trocar essa chave encerra
+todas as sessões.
 
 **Segurança da VPS:** o painel do Easypanel também deve ficar atrás de um domínio com HTTPS e senha forte, em vez de
 `http://IP:3000`.
@@ -72,7 +115,7 @@ As tabelas são criadas e os dados de exemplo são inseridos na primeira inicial
 Com Docker:
 
 ```sh
-docker compose up --build        # http://localhost:8000  (admin@lajecad.local / admin)
+docker compose up --build        # http://localhost:8000  (admin@lajecad.local / admin, área do administrador)
 ```
 
 Sem Docker, em dois terminais:
@@ -84,21 +127,31 @@ cd backend && python -m venv .venv && .venv/bin/pip install -r requirements.txt
 cd frontend && npm install && npm run dev        # telas em http://localhost:5173
 ```
 
-Testes do backend: `cd backend && .venv/bin/pip install pytest httpx && .venv/bin/python -m pytest`
+Testes do backend:
+
+```sh
+cd backend && .venv/bin/pip install pytest httpx
+.venv/bin/python -m pytest                                                       # SQLite temporário
+TEST_DATABASE_URL=postgresql://usuario:senha@localhost:5432/banco_vazio .venv/bin/python -m pytest   # PostgreSQL
+```
+
+Nova migração depois de mudar `models.py`: `cd backend && .venv/bin/alembic revision --autogenerate -m "descricao"`,
+revise o arquivo gerado em `app/migrations/versions` e faça o commit junto.
 
 ## Limites conhecidos do MVP
 
 - **DWG** ainda não é lido diretamente: peça o DXF ao arquiteto ou use *Salvar como › DXF* no AutoCAD.
   Próximo passo: converter DWG no servidor (ODA File Converter ou `cadcraft-cli convert`).
 - Paredes com **portas abertas** no desenho podem juntar dois ambientes. Fechar o vão com uma linha resolve.
-- Um usuário só (sem várias fábricas no mesmo sistema). Multiempresa entra na próxima fase.
+- Convites e links de senha são copiados e enviados à mão; ainda não há envio automático por e-mail.
+- O bloqueio de login por senha errada vale por processo; com mais de uma instância do app, cada uma conta separado.
 - O cálculo é uma **pré-verificação** pela tabela da fábrica; o projeto final precisa de engenheiro responsável (ART).
 - Os arquivos DXF não são guardados; só a geometria lida fica no orçamento.
 
 ## Próximas etapas sugeridas
 
 1. Conversão de DWG no servidor
-2. Multiempresa (várias fábricas, vários usuários por fábrica)
+2. Envio de convites e recuperação de senha por e-mail (SMTP)
 3. Edição de orçamento salvo e revisões
 4. Exportar a paginação em DXF para a fábrica abrir no AutoCAD
 5. Envio da proposta por WhatsApp e e-mail
