@@ -94,51 +94,55 @@ export function OrcamentoDetalhe() {
 
         <section>
           <h3>Itens</h3>
-          <table className="tabela">
-            <thead>
-              <tr><th>Descrição</th><th className="dir">Qtd.</th><th>Un.</th><th className="dir">Preço</th><th className="dir">Total</th></tr>
-            </thead>
-            <tbody>
-              {dados.itens.map((i) => (
-                <tr key={i.descricao}>
-                  <td>{i.descricao}</td>
-                  <td className="dir mono">{num(i.quantidade)}</td>
-                  <td>{i.unidade}</td>
-                  <td className="dir mono">{brl(i.preco)}</td>
-                  <td className="dir mono">{brl(i.total)}</td>
+          <div className="tabela-rolagem">
+            <table className="tabela">
+              <thead>
+                <tr><th>Descrição</th><th className="dir">Qtd.</th><th>Un.</th><th className="dir">Preço</th><th className="dir">Total</th></tr>
+              </thead>
+              <tbody>
+                {dados.itens.map((i) => (
+                  <tr key={i.descricao}>
+                    <td>{i.descricao}</td>
+                    <td className="dir mono">{num(i.quantidade)}</td>
+                    <td>{i.unidade}</td>
+                    <td className="dir mono">{brl(i.preco)}</td>
+                    <td className="dir mono">{brl(i.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                {(dados.opcoes.margem_pct > 0 || dados.opcoes.desconto_pct > 0) && (
+                  <tr><td colSpan={4}>Subtotal</td><td className="dir mono">{brl(dados.subtotal)}</td></tr>
+                )}
+                {dados.opcoes.desconto_pct > 0 && (
+                  <tr><td colSpan={4}>Desconto</td><td className="dir mono">{num(dados.opcoes.desconto_pct, 1)}%</td></tr>
+                )}
+                <tr className="total">
+                  <td colSpan={4}>Total · {num(o.area_m2)} m² · {brl(o.area_m2 ? o.total / o.area_m2 : 0)}/m²</td>
+                  <td className="dir mono">{brl(o.total)}</td>
                 </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              {(dados.opcoes.margem_pct > 0 || dados.opcoes.desconto_pct > 0) && (
-                <tr><td colSpan={4}>Subtotal</td><td className="dir mono">{brl(dados.subtotal)}</td></tr>
-              )}
-              {dados.opcoes.desconto_pct > 0 && (
-                <tr><td colSpan={4}>Desconto</td><td className="dir mono">{num(dados.opcoes.desconto_pct, 1)}%</td></tr>
-              )}
-              <tr className="total">
-                <td colSpan={4}>Total · {num(o.area_m2)} m² · {brl(o.area_m2 ? o.total / o.area_m2 : 0)}/m²</td>
-                <td className="dir mono">{brl(o.total)}</td>
-              </tr>
-            </tfoot>
-          </table>
+              </tfoot>
+            </table>
+          </div>
         </section>
 
         <section className="proposta-duas">
           <div>
             <h3>Vigotas para produção</h3>
-            <table className="tabela compacta">
-              <thead><tr><th>Sistema</th><th className="dir">Comprimento</th><th className="dir">Qtd.</th></tr></thead>
-              <tbody>
-                {dados.paginacao.producao.map((l) => (
-                  <tr key={`${l.sistema_id}-${l.comprimento_m}`}>
-                    <td>{nomeSistema(l.sistema_id)}</td>
-                    <td className="dir mono">{num(l.comprimento_m)} m</td>
-                    <td className="dir mono">{l.quantidade}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="tabela-rolagem">
+              <table className="tabela compacta">
+                <thead><tr><th>Sistema</th><th className="dir">Comprimento</th><th className="dir">Qtd.</th></tr></thead>
+                <tbody>
+                  {dados.paginacao.producao.map((l) => (
+                    <tr key={`${l.sistema_id}-${l.comprimento_m}`}>
+                      <td>{nomeSistema(l.sistema_id)}</td>
+                      <td className="dir mono">{num(l.comprimento_m)} m</td>
+                      <td className="dir mono">{l.quantidade}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
           <div>
             <h3>Condições</h3>
