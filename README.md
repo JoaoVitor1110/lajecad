@@ -111,6 +111,9 @@ Os limites ficam em `backend/app/auth.py` (`LIMITE_USUARIOS` e `LIMITE_PROJETOS_
      ```
      Opcionais: `PERMITIR_CADASTRO=true` (cadastro aberto), `RESET_ADMIN_PASSWORD=true` (recuperar a senha do admin).
    - **Domínios:** adicione um domínio apontando para a **porta 8000**. O Easypanel emite o HTTPS sozinho.
+     Essa é a porta *dentro* do contêiner: outros apps na mesma VPS podem usar 8000 também, sem conflito. Para usar
+     outra porta, crie a variável `PORT` (ex.: `PORT=8010`) e aponte o domínio para ela. Não publique a porta em
+     *Avançado › Portas*: isso ocupa a porta da VPS e derruba quem já estiver usando.
    - Clique em **Implantar**.
 3. Abra o domínio e entre com o e-mail e a senha do passo 2. Você cai em *Empresas*: crie a primeira fábrica e mande o
    link de convite para o dono.
