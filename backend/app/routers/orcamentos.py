@@ -8,8 +8,9 @@ from sqlalchemy.orm import Session
 
 from ..auth import Sessao, exigir, sessao_empresa
 from ..db import get_db
-from ..models import Orcamento, Usuario, agora
+from ..models import Orcamento, Projeto, Usuario, agora
 from ..resumo import resumir
+from .projetos import ATIVOS, situacao_orcamento
 
 router = APIRouter(prefix="/api/orcamentos", tags=["orcamentos"])
 
@@ -64,7 +65,11 @@ def listar(sessao: Sessao = Depends(sessao_empresa), db: Session = Depends(get_d
 @router.get("/{orcamento_id}")
 def detalhar(orcamento_id: int, sessao: Sessao = Depends(sessao_empresa), db: Session = Depends(get_db)):
     o = _orcamento(db, sessao, orcamento_id)
-    return {**_resumo(o, _autor(db, o)), "dados": o.dados}
+    return {**_resumo(o, _autor(db, o)), "dados": o.dados, "situacao": situacao_orcamento(db, o)}
+
+
+def _tem_projeto_ativo(db: Session, o: Orcamento) -> bool:
+    return db.query(Projeto).filter(Projeto.orcamento_id == o.id, Projeto.status.in_(ATIVOS)).count() > 0
 
 
 @router.post("")
@@ -88,6 +93,8 @@ def criar(dados: OrcamentoEntrada, sessao: Sessao = Depends(editar), db: Session
 def atualizar(orcamento_id: int, dados: OrcamentoEntrada, sessao: Sessao = Depends(editar),
               db: Session = Depends(get_db)):
     o = _orcamento(db, sessao, orcamento_id)
+    if _tem_projeto_ativo(db, o):
+        raise HTTPException(409, "Este orçamento já tem projeto emitido. Cancele o projeto para alterar o orçamento.")
     if dados.status != o.status:
         o.status_em = agora()
     for k, v in dados.model_dump().items():
@@ -101,6 +108,8 @@ def atualizar(orcamento_id: int, dados: OrcamentoEntrada, sessao: Sessao = Depen
 def mudar_status(orcamento_id: int, dados: StatusEntrada, sessao: Sessao = Depends(editar),
                  db: Session = Depends(get_db)):
     o = _orcamento(db, sessao, orcamento_id)
+    if dados.status != o.status and o.status == "aprovado" and _tem_projeto_ativo(db, o):
+        raise HTTPException(409, "Este orçamento já tem projeto emitido. Cancele o projeto para mudar a situação.")
     if dados.status != o.status:
         o.status = dados.status
         o.status_em = agora()
@@ -111,6 +120,9 @@ def mudar_status(orcamento_id: int, dados: StatusEntrada, sessao: Sessao = Depen
 @router.delete("/{orcamento_id}")
 def excluir(orcamento_id: int, sessao: Sessao = Depends(editar), db: Session = Depends(get_db)):
     o = _orcamento(db, sessao, orcamento_id)
+    if _tem_projeto_ativo(db, o):
+        raise HTTPException(409, "Este orçamento tem projeto emitido. Cancele o projeto antes de excluir.")
+    db.query(Projeto).filter(Projeto.orcamento_id == o.id).delete()
     db.delete(o)
     db.commit()
     return {"ok": True}

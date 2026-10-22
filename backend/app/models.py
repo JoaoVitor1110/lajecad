@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import (JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String,
+                        UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -21,6 +22,10 @@ class Empresa(Base):
     plano: Mapped[str] = mapped_column(String(20), default="basico")  # basico, profissional, fabrica
     ativa: Mapped[bool] = mapped_column(Boolean, default=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    # logo da fábrica, impresso na proposta e no projeto
+    logo: Mapped[bytes | None] = mapped_column(LargeBinary)
+    logo_tipo: Mapped[str | None] = mapped_column(String(40))
+    logo_hash: Mapped[str | None] = mapped_column(String(64))
 
 
 class Usuario(Base):
@@ -110,3 +115,31 @@ class Orcamento(Base):
     status_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)  # última mudança de status
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class Projeto(Base):
+    """Projeto da laje emitido para produção: é a ordem de fabricação (OF).
+
+    Sai de um orçamento aprovado e pode cobrir só parte dele (ex.: térreo agora, superior depois).
+    """
+
+    __tablename__ = "projetos"
+    __table_args__ = (
+        UniqueConstraint("empresa_id", "numero", name="uq_projetos_empresa_numero"),
+        Index("ix_projetos_empresa_status", "empresa_id", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id", name="fk_projetos_empresa"), index=True)
+    numero: Mapped[int] = mapped_column(Integer)  # sequência própria de cada fábrica (P-0001)
+    orcamento_id: Mapped[int] = mapped_column(
+        ForeignKey("orcamentos.id", name="fk_projetos_orcamento", ondelete="CASCADE"), index=True)
+    criado_por_id: Mapped[int | None] = mapped_column(
+        ForeignKey("usuarios.id", name="fk_projetos_usuario", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(20), default="emitido")  # emitido, em_producao, produzido, cancelado
+    area_m2: Mapped[float] = mapped_column(Float, default=0)
+    paineis: Mapped[list] = mapped_column(JSON, default=list)  # ids dos ambientes do orçamento que entram aqui
+    dados: Mapped[dict] = mapped_column(JSON, default=dict)  # ambientes paginados, produção e dados da fábrica
+    observacoes: Mapped[str] = mapped_column(String(2000), default="")
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    status_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)

@@ -15,7 +15,9 @@ interface Link {
 const LINKS_FABRICA: Link[] = [
   { para: "/", rotulo: "Painel", fim: true },
   { para: "/orcamentos", rotulo: "Orçamentos", fim: true },
-  { para: "/orcamentos/novo", rotulo: "Novo orçamento", fim: true, permissao: "orcamentos.editar" },
+  { para: "/orcamentos/rapido", rotulo: "Orçamento rápido", fim: true, permissao: "orcamentos.editar" },
+  { para: "/orcamentos/novo", rotulo: "Orçamento pela planta", fim: true, permissao: "orcamentos.editar" },
+  { para: "/projetos", rotulo: "Projetos (OF)" },
   { para: "/sistemas", rotulo: "Sistemas & preços" },
   { para: "/configuracoes", rotulo: "Configurações" },
   { para: "/usuarios", rotulo: "Usuários", permissao: "usuarios.gerenciar" },

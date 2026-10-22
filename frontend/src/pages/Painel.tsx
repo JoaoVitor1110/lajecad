@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { GraficoColunas } from "../components/GraficoColunas";
 import { api } from "../lib/api";
-import { brl, brlCompacto, data, num, numeroOrcamento, pct, STATUS_ROTULO } from "../lib/formato";
+import { brl, brlCompacto, data, num, numeroOrcamento, pct, PLANO_ROTULO, STATUS_ROTULO } from "../lib/formato";
 import { useSessao } from "../lib/sessao";
 import type { DadosPainel } from "../lib/tipos";
 
@@ -77,25 +77,28 @@ export function Painel() {
           <h1>Olá, {nomeCurto}</h1>
           <p className="sub">{perfil?.empresa?.nome}</p>
         </div>
-        {podeOrcar && <Link to="/orcamentos/novo" className="botao primario">Novo orçamento</Link>}
+        {podeOrcar && <Link to="/orcamentos/rapido" className="botao primario">Orçamento rápido</Link>}
       </header>
 
       <nav className="atalhos" aria-label="Atalhos">
         {podeOrcar && (
-          <Link to="/orcamentos/novo" className="atalho">
-            <strong>Novo orçamento</strong>
-            <span>Enviar o DXF da planta e paginar as lajes</span>
+          <Link to="/orcamentos/rapido" className="atalho">
+            <strong>Orçamento rápido</strong>
+            <span>Cômodos e medidas, sem planta: preço na hora</span>
           </Link>
         )}
         {podeOrcar && (
-          <Link to="/orcamentos/novo?exemplo=1" className="atalho">
-            <strong>Planta de exemplo</strong>
-            <span>Ver o fluxo completo com uma casa pronta</span>
+          <Link to="/orcamentos/novo" className="atalho">
+            <strong>Orçamento pela planta</strong>
+            <span>Enviar o DXF e paginar as lajes no desenho</span>
           </Link>
         )}
-        <Link to="/sistemas" className="atalho">
-          <strong>Sistemas & preços</strong>
-          <span>Tabela técnica e preço de cada tipo de laje</span>
+        <Link to="/projetos" className="atalho">
+          <strong>Projetos (OF)</strong>
+          <span>
+            {d ? `${d.tecnico.ofs_abertas} em aberto` : "Ordens de fabricação"}
+            {d?.cota.limite != null && ` · restam ${d.cota.restantes} de ${d.cota.limite} no mês`}
+          </span>
         </Link>
         {pode("usuarios.gerenciar") ? (
           <Link to="/usuarios" className="atalho">
@@ -103,9 +106,9 @@ export function Painel() {
             <span>Convidar vendedores e definir papéis</span>
           </Link>
         ) : (
-          <Link to="/orcamentos" className="atalho">
-            <strong>Orçamentos</strong>
-            <span>Buscar e acompanhar propostas</span>
+          <Link to="/sistemas" className="atalho">
+            <strong>Sistemas & preços</strong>
+            <span>Tabela técnica e preço de cada tipo de laje</span>
           </Link>
         )}
       </nav>
@@ -247,9 +250,9 @@ export function Painel() {
 
             <section className="bloco">
               <h2>Vigotas para produzir</h2>
-              <p className="sub">Dos orçamentos aprovados no período</p>
+              <p className="sub">Projetos emitidos ou em produção</p>
               {d.producao.length === 0 ? (
-                <p className="vazio-mini">Nada aprovado no período.</p>
+                <p className="vazio-mini">Nenhuma ordem de fabricação em aberto.</p>
               ) : (
                 <ul className="lista-producao">
                   {d.producao.map((p) => (
@@ -279,7 +282,14 @@ export function Painel() {
                 <div><dt>Ambientes</dt><dd className="mono">{d.tecnico.ambientes}</dd></div>
                 <div><dt>Área média</dt><dd className="mono">{d.tecnico.area_media_m2 === null ? "—" : `${num(d.tecnico.area_media_m2, 0)} m²`}</dd></div>
                 <div><dt>Maior vão</dt><dd className="mono">{d.tecnico.vao_max_m ? `${num(d.tecnico.vao_max_m)} m` : "—"}</dd></div>
+                <div><dt>Projetos emitidos</dt><dd className="mono">{d.tecnico.projetos_emitidos}</dd></div>
+                <div><dt>Falta emitir (aprovados)</dt><dd className="mono">{num(d.tecnico.saldo_m2, 0)} m²</dd></div>
               </dl>
+              <p className="sub cota-linha">
+                {d.cota.limite === null
+                  ? `Plano ${PLANO_ROTULO[d.cota.plano]}: projetos ilimitados · ${d.cota.usados} este mês`
+                  : `Plano ${PLANO_ROTULO[d.cota.plano]}: ${d.cota.usados} de ${d.cota.limite} projetos este mês · restam ${d.cota.restantes}`}
+              </p>
               <h3>Avisos técnicos</h3>
               {d.avisos.length === 0 ? (
                 <p className="vazio-mini">Nenhum aviso nos projetos do período.</p>
@@ -342,7 +352,7 @@ function PrimeirosPassos({ podeOrcar, podeEquipe }: { podeOrcar: boolean; podeEq
       <h2>Primeiros passos</h2>
       <ol>
         <li><Link to="/sistemas">Ajuste os preços</Link> e a tabela técnica dos seus sistemas de laje (os valores iniciais são exemplos).</li>
-        {podeOrcar && <li><Link to="/orcamentos/novo">Faça o primeiro orçamento</Link> com o DXF de um projeto, ou <Link to="/orcamentos/novo?exemplo=1">use a planta de exemplo</Link>.</li>}
+        {podeOrcar && <li>Faça o primeiro orçamento: <Link to="/orcamentos/rapido">rápido, só com as medidas</Link>, ou <Link to="/orcamentos/novo">pela planta em DXF</Link> (dá para testar com a <Link to="/orcamentos/novo?exemplo=1">planta de exemplo</Link>).</li>}
         {podeEquipe && <li><Link to="/usuarios">Convide sua equipe</Link> e defina o papel de cada pessoa.</li>}
       </ol>
     </section>

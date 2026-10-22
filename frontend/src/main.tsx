@@ -9,6 +9,9 @@ import { DefinirSenha } from "./pages/DefinirSenha";
 import { Painel } from "./pages/Painel";
 import { Orcamentos } from "./pages/Orcamentos";
 import { NovoOrcamento } from "./pages/NovoOrcamento";
+import { OrcamentoRapido } from "./pages/OrcamentoRapido";
+import { EmitirProjeto } from "./pages/EmitirProjeto";
+import { Projetos, ProjetoDetalhe } from "./pages/Projetos";
 import { OrcamentoDetalhe } from "./pages/OrcamentoDetalhe";
 import { Sistemas } from "./pages/Sistemas";
 import { Configuracoes } from "./pages/Configuracoes";
@@ -49,7 +52,11 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             <Route index element={<DaFabrica><Painel /></DaFabrica>} />
             <Route path="orcamentos" element={<DaFabrica><Orcamentos /></DaFabrica>} />
             <Route path="orcamentos/novo" element={<DaFabrica permissao="orcamentos.editar"><NovoOrcamento /></DaFabrica>} />
+            <Route path="orcamentos/rapido" element={<DaFabrica permissao="orcamentos.editar"><OrcamentoRapido /></DaFabrica>} />
             <Route path="orcamentos/:id" element={<DaFabrica><OrcamentoDetalhe /></DaFabrica>} />
+            <Route path="orcamentos/:id/emitir" element={<DaFabrica permissao="projetos.emitir"><EmitirProjeto /></DaFabrica>} />
+            <Route path="projetos" element={<DaFabrica><Projetos /></DaFabrica>} />
+            <Route path="projetos/:id" element={<DaFabrica><ProjetoDetalhe /></DaFabrica>} />
             <Route path="sistemas" element={<DaFabrica><Sistemas /></DaFabrica>} />
             <Route path="configuracoes" element={<DaFabrica><Configuracoes /></DaFabrica>} />
             <Route path="usuarios" element={<DaFabrica permissao="usuarios.gerenciar"><Usuarios /></DaFabrica>} />

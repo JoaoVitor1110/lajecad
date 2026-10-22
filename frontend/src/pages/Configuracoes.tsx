@@ -3,11 +3,11 @@ import { api } from "../lib/api";
 import { useSessao } from "../lib/sessao";
 import type { Configuracao } from "../lib/tipos";
 
-type Secao = keyof Configuracao;
+type Secao = Exclude<keyof Configuracao, "logo_url">;
 
 const ROTULOS: Record<Secao, { titulo: string; campos: Record<string, string> }> = {
   fabrica: {
-    titulo: "Dados da fábrica (aparecem na proposta)",
+    titulo: "Dados da fábrica (aparecem na proposta e no projeto)",
     campos: { nome: "Nome", cnpj: "CNPJ", telefone: "Telefone", email: "E-mail", cidade: "Cidade" },
   },
   precos: {
@@ -68,6 +68,7 @@ export function Configuracoes() {
         {pode && <button className="primario">Salvar</button>}
       </header>
       {msg && <p className="sucesso">{msg}</p>}
+      <BlocoLogo logoUrl={cfg.logo_url ?? null} pode={pode} aoMudar={(logo_url) => setCfg({ ...cfg, logo_url })} />
       {(Object.keys(ROTULOS) as Secao[]).map((secao) => (
         <section key={secao} className="bloco formulario">
           <h2>{ROTULOS[secao].titulo}</h2>
@@ -97,5 +98,69 @@ export function Configuracoes() {
         </section>
       ))}
     </form>
+  );
+}
+
+/** Envio do logo: vai para a empresa na hora, separado do botão Salvar. */
+function BlocoLogo({ logoUrl, pode, aoMudar }: { logoUrl: string | null; pode: boolean; aoMudar: (url: string | null) => void }) {
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
+
+  async function enviar(arquivo: File) {
+    setErro("");
+    setEnviando(true);
+    try {
+      const fd = new FormData();
+      fd.append("arquivo", arquivo);
+      aoMudar((await api.post<{ logo_url: string }>("/api/empresa/logo", fd)).logo_url);
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function remover() {
+    setErro("");
+    try {
+      await api.del("/api/empresa/logo");
+      aoMudar(null);
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  }
+
+  return (
+    <section className="bloco formulario">
+      <h2>Logo da fábrica</h2>
+      <div className="logo-config">
+        <div className="logo-previa">
+          {logoUrl ? <img src={logoUrl} alt="Logo atual da fábrica" /> : <span className="sub">Sem logo</span>}
+        </div>
+        <div className="logo-acoes">
+          <p className="sub">Sai no cabeçalho da proposta e do projeto. PNG, JPG ou WEBP com até 500 KB; fundo transparente fica melhor.</p>
+          {pode && (
+            <div className="acoes">
+              <label className="botao">
+                {enviando ? "Enviando…" : logoUrl ? "Trocar logo" : "Enviar logo"}
+                <input
+                  id="arquivo-logo"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  hidden
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) enviar(f);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              {logoUrl && <button type="button" className="perigo" onClick={remover}>Remover</button>}
+            </div>
+          )}
+          {erro && <p className="erro">{erro}</p>}
+        </div>
+      </div>
+    </section>
   );
 }

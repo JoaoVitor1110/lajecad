@@ -4,7 +4,8 @@ from sqlalchemy.orm import Session
 
 from ..auth import Sessao, exigir, sessao_empresa
 from ..db import get_db
-from ..models import Configuracao, SistemaLaje
+from ..models import Configuracao, Empresa, SistemaLaje
+from .empresa import logo_url
 
 router = APIRouter(prefix="/api", tags=["cadastros"])
 
@@ -74,13 +75,18 @@ def excluir_sistema(sistema_id: int, sessao: Sessao = Depends(exigir("precos.edi
 
 @router.get("/configuracao")
 def ler_configuracao(sessao: Sessao = Depends(sessao_empresa), db: Session = Depends(get_db)):
-    return _configuracao(db, sessao).dados
+    return _com_logo(db, sessao, _configuracao(db, sessao).dados)
+
+
+def _com_logo(db: Session, sessao: Sessao, dados: dict) -> dict:
+    # o logo fica na empresa; a configuração devolve só o endereço dele
+    return {**dados, "logo_url": logo_url(db.get(Empresa, sessao.empresa_id))}
 
 
 @router.put("/configuracao")
 def salvar_configuracao(dados: dict, sessao: Sessao = Depends(exigir("config.editar")),
                         db: Session = Depends(get_db)):
     cfg = _configuracao(db, sessao)
-    cfg.dados = dados
+    cfg.dados = {k: v for k, v in dados.items() if k != "logo_url"}
     db.commit()
-    return cfg.dados
+    return _com_logo(db, sessao, cfg.dados)

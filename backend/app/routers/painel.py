@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session, load_only
 
 from ..auth import Sessao, sessao_empresa
 from ..db import get_db
-from ..models import Orcamento, Usuario
+from ..models import Orcamento, Projeto, Usuario
+from .projetos import ATIVOS, cota
 
 router = APIRouter(prefix="/api/painel", tags=["painel"])
 
@@ -119,8 +120,21 @@ def painel(dias: int = Query(90), sessao: Sessao = Depends(sessao_empresa), db: 
         for s in (o.resumo or {}).get("sistemas", []):
             sistemas[s["nome"]]["area_m2"] += s.get("area_m2", 0)
             sistemas[s["nome"]]["vigotas_ml"] += s.get("vigotas_ml", 0)
-        for linha in (o.resumo or {}).get("producao", []):
-            producao[linha["nome"]][linha["comprimento_m"]] += linha.get("quantidade", 0)
+
+    # o que falta fabricar: ordens de fabricação emitidas ou em produção (independe do período)
+    projetos = db.query(Projeto).filter(Projeto.empresa_id == sessao.empresa_id).all()
+    abertos = [p for p in projetos if p.status in ("emitido", "em_producao")]
+    for p in abertos:
+        nomes_sis = {s.get("id"): s.get("nome") for s in (p.dados or {}).get("sistemas", [])}
+        for linha in (p.dados or {}).get("producao", []):
+            nome = nomes_sis.get(linha["sistema_id"], f"Sistema {linha['sistema_id']}")
+            producao[nome][linha["comprimento_m"]] += linha.get("quantidade", 0)
+    area_emitida: dict = defaultdict(float)
+    for p in projetos:
+        if p.status in ATIVOS:
+            area_emitida[p.orcamento_id] += p.area_m2
+    saldo_m2 = sum(max(0.0, o.area_m2 - area_emitida[o.id]) for o in todos if o.status == "aprovado")
+    projetos_periodo = [p for p in projetos if _utc(p.criado_em) >= inicio and p.status != "cancelado"]
 
     projetos = [o for o in criados if (o.resumo or {}).get("ambientes")]
     com_avisos = [o for o in criados if (o.resumo or {}).get("avisos")]
@@ -151,9 +165,13 @@ def painel(dias: int = Query(90), sessao: Sessao = Depends(sessao_empresa), db: 
             "area_media_m2": _r(sum(o.area_m2 for o in projetos) / len(projetos)) if projetos else None,
             "vao_max_m": max((o.resumo.get("vao_max_m", 0) for o in projetos), default=None),
             "com_avisos": len(com_avisos),
+            "projetos_emitidos": len(projetos_periodo),
+            "ofs_abertas": len(abertos),
+            "saldo_m2": _r(saldo_m2),
         },
         "avisos": [{"id": o.id, "numero": o.numero, "cliente": o.cliente, "avisos": o.resumo["avisos"][:3],
                     "total_avisos": len(o.resumo["avisos"])} for o in com_avisos[:6]],
+        "cota": cota(db, sessao.empresa_id),
         "recentes": [
             {"id": o.id, "numero": o.numero, "cliente": o.cliente, "obra": o.obra, "status": o.status,
              "area_m2": _r(o.area_m2), "total": _r(o.total), "ambientes": (o.resumo or {}).get("ambientes", 0),

@@ -42,6 +42,14 @@ export const PAPEL_DESCRICAO: Record<string, string> = {
 export const PLANO_ROTULO: Record<string, string> = { basico: "Básico", profissional: "Profissional", fabrica: "Fábrica" };
 
 export const numeroOrcamento = (n: number) => `#${String(n).padStart(4, "0")}`;
+export const numeroProjeto = (n: number) => `P-${String(n).padStart(4, "0")}`;
+
+export const STATUS_PROJETO: Record<string, string> = {
+  emitido: "Emitido",
+  em_producao: "Em produção",
+  produzido: "Produzido",
+  cancelado: "Cancelado",
+};
 
 export const dataHora = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "Nunca";

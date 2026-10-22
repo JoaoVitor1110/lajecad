@@ -12,6 +12,7 @@ def _dados(sistema_id: int, nome: str, area: float, vao: float, avisos: list[str
         "paginacao": {
             "paineis": [{"id": "A1", "nome": "Sala", "sistema_id": sistema_id,
                          "resultado": {"area_m2": area, "vao_maximo_m": vao, "avisos": avisos,
+                                       "vigotas": [{"vao_m": 3.0, "comprimento_m": 3.1, "p1": [0, 0], "p2": [0, 3.1]}] * 10,
                                        "quantitativos": {"vigotas_ml": 30.5, "vigotas_un": 10}}}],
             "producao": [{"sistema_id": sistema_id, "comprimento_m": 3.1, "quantidade": 10}],
         },
@@ -39,13 +40,16 @@ def test_painel_soma_vendas_conversao_producao_e_followup(c, nova_fabrica):
             c.patch(f"/api/orcamentos/{o['id']}/status", headers=h, json={"status": status})
         return o
 
-    orc(dono, "A", 10000, 100, "aprovado")
+    a = orc(dono, "A", 10000, 100, "aprovado")
     orc(vendedor, "B", 6000, 50, "aprovado", ["Vão acima de 4.0 m: prever nervura de travamento."])
     orc(vendedor, "C", 4000, 40, "perdido")
     parado = orc(vendedor, "D", 3000, 30, "enviado")
     antigo = orc(dono, "E", 9999, 80, "aprovado")
     _envelhecer(parado["id"], 10)    # enviado há 10 dias: entra no follow-up
     _envelhecer(antigo["id"], 120)   # fora dos últimos 90 dias
+
+    # só o que virou ordem de fabricação entra em "vigotas para produzir"
+    assert c.post("/api/projetos", headers=dono, json={"orcamento_id": a["id"], "paineis": ["A1"]}).status_code == 200
 
     p = c.get("/api/painel?dias=90", headers=dono).json()
     k = p["kpis"]
@@ -60,7 +64,11 @@ def test_painel_soma_vendas_conversao_producao_e_followup(c, nova_fabrica):
     assert (rafa["orcamentos"], rafa["aprovados"], rafa["perdidos"], rafa["vendido"]) == (3, 1, 1, 6000)
 
     assert p["sistemas"] == [{"nome": h12["nome"], "area_m2": 150, "vigotas_ml": 61}]
-    assert p["producao"][0]["total_un"] == 20 and p["producao"][0]["linhas"] == [{"comprimento_m": 3.1, "quantidade": 20}]
+    assert p["producao"][0]["total_un"] == 10 and p["producao"][0]["linhas"] == [{"comprimento_m": 3.1, "quantidade": 10}]
+    assert p["tecnico"]["ofs_abertas"] == 1 and p["tecnico"]["projetos_emitidos"] == 1
+    # aprovados no total: A (100, emitido), B (50) e E (80, antigo) -> faltam 130 m² virar projeto
+    assert p["tecnico"]["saldo_m2"] == 130
+    assert p["cota"]["usados"] == 1 and p["cota"]["limite"] is None
 
     assert [f["cliente"] for f in p["followup"]] == ["D"] and p["followup"][0]["dias"] >= 10
     assert p["tecnico"]["com_avisos"] == 1 and p["avisos"][0]["cliente"] == "B"

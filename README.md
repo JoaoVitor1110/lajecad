@@ -10,6 +10,11 @@ ambientes, pagina as vigotas no sentido do menor vão, calcula os quantitativos 
 - **Várias fábricas no mesmo sistema**, cada uma com seus usuários, preços e orçamentos, totalmente separados
 - **Usuários com papéis** (dono, gerente, vendedor, visualizador), convite por link e troca de senha
 - **Área do administrador** para criar fábricas, mudar plano, suspender e acessar uma fábrica para dar suporte
+- **Orçamento rápido:** sem planta; o vendedor digita os cômodos (vão × largura) e o preço sai na hora, com a mesma
+  paginação e tabela de produção
+- **Projetos (ordens de fabricação):** emitidos a partir do orçamento aprovado, inteiro ou por partes, com o saldo de m²
+  que falta emitir; situação de produção (emitido, em produção, produzido, cancelado)
+- **Logo da fábrica** no cabeçalho da proposta e do projeto; impressão só do orçamento, só do projeto ou dos dois juntos
 - **Importação de DXF:** lê linhas, polilinhas, arcos e blocos; detecta a unidade (mm, cm ou m); encontra os ambientes
   fechados e o nome de cada um pelo texto da planta
 - **Seleção das lajes** clicando na planta, com sistema e direção das vigotas por ambiente
@@ -44,7 +49,7 @@ backend/app/
   auth.py          senhas, sessões, papéis e permissões
   contas.py        convites, links de senha e limite de usuários por plano
   migrations/      migrações do banco (Alembic), aplicadas sozinhas ao iniciar
-  routers/         rotas da API (auth, projeto, cadastros, orcamentos, usuarios, admin)
+  routers/         rotas da API (auth, projeto, cadastros, orcamentos, projetos, painel, empresa, usuarios, admin)
   seed.py          dados de exemplo de cada fábrica nova e criação do administrador
 frontend/src/
   pages/           telas (NovoOrcamento é o assistente principal)
@@ -60,16 +65,18 @@ e toda consulta filtra pela fábrica do usuário logado. A fábrica vem da sess�
 
 | Papel | Pode |
 |---|---|
-| **Dono** | Tudo, inclusive convidar e desativar usuários |
-| **Gerente** | Orçamentos, preços e configurações |
+| **Dono** | Tudo, inclusive emitir projetos e convidar e desativar usuários |
+| **Gerente** | Orçamentos, emissão de projetos, preços e configurações |
 | **Vendedor** | Criar, enviar e mudar o status de orçamentos |
 | **Visualizador** | Só consultar |
 
-| Plano | Usuários ativos |
-|---|---|
-| Básico | até 2 |
-| Profissional | até 5 |
-| Fábrica | sem limite |
+| Plano | Usuários ativos | Projetos por mês |
+|---|---|---|
+| Básico | até 2 | 20 |
+| Profissional | até 5 | 80 |
+| Fábrica | sem limite | sem limite |
+
+Os limites ficam em `backend/app/auth.py` (`LIMITE_USUARIOS` e `LIMITE_PROJETOS_MES`).
 
 - **Administrador do LajeCAD (você):** criado na primeira inicialização com `ADMIN_EMAIL` e `ADMIN_PASSWORD`. Entra em
   *Empresas (admin)*, cria fábricas, muda plano, suspende e usa **Acessar** para entrar numa fábrica como suporte.

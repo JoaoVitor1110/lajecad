@@ -65,13 +65,14 @@ def hash_token_link(token: str) -> str:
 PAPEIS = ("dono", "gerente", "vendedor", "visualizador")
 
 PERMISSOES: dict[str, set[str]] = {
-    "dono": {"orcamentos.editar", "precos.editar", "config.editar", "usuarios.gerenciar"},
-    "gerente": {"orcamentos.editar", "precos.editar", "config.editar"},
+    "dono": {"orcamentos.editar", "projetos.emitir", "precos.editar", "config.editar", "usuarios.gerenciar"},
+    "gerente": {"orcamentos.editar", "projetos.emitir", "precos.editar", "config.editar"},
     "vendedor": {"orcamentos.editar"},
     "visualizador": set(),
 }
 
 LIMITE_USUARIOS = {"basico": 2, "profissional": 5, "fabrica": None}  # None = sem limite
+LIMITE_PROJETOS_MES = {"basico": 20, "profissional": 80, "fabrica": None}
 
 # --- sessão ---------------------------------------------------------------------
 

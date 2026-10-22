@@ -88,6 +88,7 @@ export interface Configuracao {
   };
   precos: { concreto_m3: number; tela_painel: number; escora_un: number; frete_km: number };
   comercial: { margem_padrao: number; validade_dias: number; condicoes: string; observacoes: string };
+  logo_url?: string | null;
 }
 
 export type Status = "rascunho" | "enviado" | "aprovado" | "perdido";
@@ -124,8 +125,18 @@ export interface OpcoesOrcamento {
   desconto_pct: number;
 }
 
+export interface Comodo {
+  id: string;
+  nome: string;
+  vao_m: number;
+  largura_m: number;
+  sistema_id: number;
+}
+
 export interface DadosOrcamento {
-  planta: Planta;
+  tipo?: "rapido" | "planta";
+  planta: Planta | null;
+  comodos?: Comodo[];
   paginacao: Paginacao;
   sistemas: Sistema[];
   opcoes: OpcoesOrcamento;
@@ -136,6 +147,55 @@ export interface DadosOrcamento {
 
 export interface OrcamentoCompleto extends OrcamentoResumo {
   dados: DadosOrcamento;
+  situacao: SituacaoOrcamento;
+}
+
+export type StatusProjeto = "emitido" | "em_producao" | "produzido" | "cancelado";
+
+export interface ProjetoResumo {
+  id: number;
+  numero: number;
+  status: StatusProjeto;
+  area_m2: number;
+  orcamento_id: number;
+  orcamento_numero: number;
+  cliente: string;
+  obra: string;
+  ambientes: number;
+  autor: string | null;
+  observacoes: string;
+  criado_em: string;
+  status_em: string;
+}
+
+export interface SituacaoOrcamento {
+  area_emitida_m2: number;
+  saldo_m2: number;
+  ambientes_restantes: number;
+  paineis_emitidos: Record<string, number>;
+  projetos: ProjetoResumo[];
+}
+
+export interface ProjetoCompleto extends ProjetoResumo {
+  dados: {
+    tipo: "rapido" | "planta";
+    orcamento: { id: number; numero: number; cliente: string; obra: string; cidade: string; telefone: string };
+    planta: Planta | null;
+    comodos: Comodo[];
+    sistemas: Sistema[];
+    paineis: PainelPaginado[];
+    producao: LinhaProducao[];
+    quantitativos: Quantitativos;
+    avisos: string[];
+    config: { fabrica: Configuracao["fabrica"]; logo_url: string | null };
+  };
+}
+
+export interface Cota {
+  plano: Plano;
+  limite: number | null;
+  usados: number;
+  restantes: number | null;
 }
 
 export type Papel = "dono" | "gerente" | "vendedor" | "visualizador";
@@ -191,7 +251,17 @@ export interface DadosPainel {
   sistemas: { nome: string; area_m2: number; vigotas_ml: number }[];
   producao: { nome: string; total_un: number; total_ml: number; linhas: { comprimento_m: number; quantidade: number }[] }[];
   followup: { id: number; numero: number; cliente: string; telefone: string; total: number; dias: number }[];
-  tecnico: { projetos: number; ambientes: number; area_media_m2: number | null; vao_max_m: number | null; com_avisos: number };
+  tecnico: {
+    projetos: number;
+    ambientes: number;
+    area_media_m2: number | null;
+    vao_max_m: number | null;
+    com_avisos: number;
+    projetos_emitidos: number;
+    ofs_abertas: number;
+    saldo_m2: number;
+  };
+  cota: Cota;
   avisos: { id: number; numero: number; cliente: string; avisos: string[]; total_avisos: number }[];
   recentes: {
     id: number;
