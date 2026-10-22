@@ -1,0 +1,164 @@
+"""Tela inicial: gestão (vendas, conversão, produção) e técnico (projetos, avisos) da fábrica."""
+
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session, load_only
+
+from ..auth import Sessao, sessao_empresa
+from ..db import get_db
+from ..models import Orcamento, Usuario
+
+router = APIRouter(prefix="/api/painel", tags=["painel"])
+
+MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+DIAS_FOLLOWUP = 7
+PERIODOS = (30, 90, 365)
+
+
+def _utc(d: datetime) -> datetime:
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def _buckets(dias: int, agora: datetime) -> tuple[list[dict], str]:
+    """Faixas do gráfico: semanas para 30 e 90 dias, meses para 12 meses."""
+    if dias <= 90:
+        hoje = agora.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+        n = -(-dias // 7)
+        faixas = []
+        for i in range(n, 0, -1):
+            inicio, fim = hoje - timedelta(days=7 * i), hoje - timedelta(days=7 * (i - 1))
+            faixas.append({"inicio": inicio, "fim": fim, "rotulo": inicio.strftime("%d/%m")})
+        return faixas, "semana"
+    ano, mes = agora.year, agora.month
+    faixas = []
+    for _ in range(12):
+        inicio = datetime(ano, mes, 1, tzinfo=timezone.utc)
+        fim = datetime(ano + (mes == 12), mes % 12 + 1, 1, tzinfo=timezone.utc)
+        faixas.insert(0, {"inicio": inicio, "fim": fim, "rotulo": f"{MESES[mes - 1]}/{str(ano)[2:]}"})
+        ano, mes = (ano, mes - 1) if mes > 1 else (ano - 1, 12)
+    return faixas, "mes"
+
+
+def _r(v: float) -> float:
+    return round(v or 0, 2)
+
+
+@router.get("")
+def painel(dias: int = Query(90), sessao: Sessao = Depends(sessao_empresa), db: Session = Depends(get_db)):
+    if dias not in PERIODOS:
+        raise HTTPException(422, "Período inválido. Use 30, 90 ou 365 dias.")
+    agora = datetime.now(timezone.utc)
+    faixas, agrupamento = _buckets(dias, agora)
+    inicio = faixas[0]["inicio"]
+    anterior = inicio - (agora - inicio)
+
+    campos = (Orcamento.id, Orcamento.numero, Orcamento.cliente, Orcamento.obra, Orcamento.telefone, Orcamento.status,
+              Orcamento.total, Orcamento.area_m2, Orcamento.criado_em, Orcamento.status_em, Orcamento.criado_por_id,
+              Orcamento.resumo)
+    todos = (db.query(Orcamento).options(load_only(*campos))
+             .filter(Orcamento.empresa_id == sessao.empresa_id).order_by(Orcamento.criado_em.desc()).all())
+    for o in todos:
+        o.criado_em, o.status_em = _utc(o.criado_em), _utc(o.status_em)
+
+    criados = [o for o in todos if o.criado_em >= inicio]
+    criados_ant = [o for o in todos if anterior <= o.criado_em < inicio]
+    aprovados = [o for o in todos if o.status == "aprovado" and o.status_em >= inicio]
+    aprovados_ant = [o for o in todos if o.status == "aprovado" and anterior <= o.status_em < inicio]
+    perdidos = [o for o in todos if o.status == "perdido" and o.status_em >= inicio]
+
+    vendido = sum(o.total for o in aprovados)
+    m2_vendido = sum(o.area_m2 for o in aprovados)
+    decididos = len(aprovados) + len(perdidos)
+
+    kpis = {
+        "orcado": _r(sum(o.total for o in criados)),
+        "orcado_ant": _r(sum(o.total for o in criados_ant)),
+        "orcamentos": len(criados),
+        "orcamentos_ant": len(criados_ant),
+        "vendido": _r(vendido),
+        "vendido_ant": _r(sum(o.total for o in aprovados_ant)),
+        "aprovados": len(aprovados),
+        "m2_vendido": _r(m2_vendido),
+        "decididos": decididos,
+        "conversao": round(len(aprovados) / decididos, 4) if decididos else None,
+        "ticket_medio": _r(vendido / len(aprovados)) if aprovados else None,
+        "preco_m2": _r(vendido / m2_vendido) if m2_vendido else None,
+    }
+
+    serie = []
+    for f in faixas:
+        serie.append({
+            "rotulo": f["rotulo"],
+            "inicio": f["inicio"].date().isoformat(),
+            "orcado": _r(sum(o.total for o in criados if f["inicio"] <= o.criado_em < f["fim"])),
+            "vendido": _r(sum(o.total for o in aprovados if f["inicio"] <= o.status_em < f["fim"])),
+        })
+
+    nomes = dict(db.query(Usuario.id, Usuario.nome).filter(
+        Usuario.id.in_({o.criado_por_id for o in criados if o.criado_por_id})).all())
+    por_vendedor: dict = defaultdict(lambda: {"orcamentos": 0, "aprovados": 0, "perdidos": 0, "vendido": 0.0})
+    for o in criados:
+        v = por_vendedor[nomes.get(o.criado_por_id, "Sem autor")]
+        v["orcamentos"] += 1
+        if o.status == "aprovado":
+            v["aprovados"] += 1
+            v["vendido"] += o.total
+        elif o.status == "perdido":
+            v["perdidos"] += 1
+    vendedores = sorted(
+        ({"nome": nome, **v, "vendido": _r(v["vendido"]),
+          "conversao": round(v["aprovados"] / (v["aprovados"] + v["perdidos"]), 4)
+          if v["aprovados"] + v["perdidos"] else None}
+         for nome, v in por_vendedor.items()),
+        key=lambda v: (-v["vendido"], -v["orcamentos"]))
+
+    sistemas: dict = defaultdict(lambda: {"area_m2": 0.0, "vigotas_ml": 0.0})
+    producao: dict = defaultdict(lambda: defaultdict(int))
+    for o in aprovados:
+        for s in (o.resumo or {}).get("sistemas", []):
+            sistemas[s["nome"]]["area_m2"] += s.get("area_m2", 0)
+            sistemas[s["nome"]]["vigotas_ml"] += s.get("vigotas_ml", 0)
+        for linha in (o.resumo or {}).get("producao", []):
+            producao[linha["nome"]][linha["comprimento_m"]] += linha.get("quantidade", 0)
+
+    projetos = [o for o in criados if (o.resumo or {}).get("ambientes")]
+    com_avisos = [o for o in criados if (o.resumo or {}).get("avisos")]
+
+    return {
+        "periodo": {"dias": dias, "inicio": inicio.date().isoformat(), "agrupamento": agrupamento},
+        "kpis": kpis,
+        "serie": serie,
+        "vendedores": vendedores,
+        "sistemas": sorted(({"nome": n, "area_m2": _r(v["area_m2"]), "vigotas_ml": _r(v["vigotas_ml"])}
+                            for n, v in sistemas.items()), key=lambda s: -s["area_m2"]),
+        "producao": sorted(
+            ({"nome": nome,
+              "total_un": sum(linhas.values()),
+              "total_ml": _r(sum(c * q for c, q in linhas.items())),
+              "linhas": [{"comprimento_m": c, "quantidade": q} for c, q in sorted(linhas.items(), reverse=True)]}
+             for nome, linhas in producao.items()),
+            key=lambda p: -p["total_ml"]),
+        "followup": [
+            {"id": o.id, "numero": o.numero, "cliente": o.cliente, "telefone": o.telefone, "total": _r(o.total),
+             "dias": (agora - o.status_em).days}
+            for o in sorted((o for o in todos if o.status == "enviado"
+                             and agora - o.status_em >= timedelta(days=DIAS_FOLLOWUP)), key=lambda o: o.status_em)
+        ][:8],
+        "tecnico": {
+            "projetos": len(projetos),
+            "ambientes": sum(o.resumo.get("ambientes", 0) for o in projetos),
+            "area_media_m2": _r(sum(o.area_m2 for o in projetos) / len(projetos)) if projetos else None,
+            "vao_max_m": max((o.resumo.get("vao_max_m", 0) for o in projetos), default=None),
+            "com_avisos": len(com_avisos),
+        },
+        "avisos": [{"id": o.id, "numero": o.numero, "cliente": o.cliente, "avisos": o.resumo["avisos"][:3],
+                    "total_avisos": len(o.resumo["avisos"])} for o in com_avisos[:6]],
+        "recentes": [
+            {"id": o.id, "numero": o.numero, "cliente": o.cliente, "obra": o.obra, "status": o.status,
+             "area_m2": _r(o.area_m2), "total": _r(o.total), "ambientes": (o.resumo or {}).get("ambientes", 0),
+             "sistemas": [s["nome"] for s in (o.resumo or {}).get("sistemas", [])],
+             "vao_max_m": (o.resumo or {}).get("vao_max_m"), "criado_em": o.criado_em.isoformat()}
+            for o in todos[:6]
+        ],
+    }

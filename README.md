@@ -20,7 +20,9 @@ ambientes, pagina as vigotas no sentido do menor vão, calcula os quantitativos 
 - **Orçamento:** itens com os preços da fábrica, frete por km, margem e desconto, preço por m²
 - **Proposta** pronta para imprimir ou salvar em PDF, com a planta paginada e a tabela de produção
 - **Cadastros:** sistemas de laje (tabela técnica e preços) e configurações da fábrica
-- **Painel:** orçamentos, área orçada, vendido e taxa de conversão
+- **Tela inicial (gestão + técnico):** atalhos, vendido e orçado com comparação ao período anterior, conversão,
+  ticket médio e preço por m²; gráfico orçado × vendido; propostas paradas com botão de WhatsApp; conversão por
+  vendedor; sistemas mais vendidos; vigotas a produzir dos aprovados; avisos técnicos e últimos projetos
 
 Os preços e parâmetros iniciais são **exemplos**. Cada fábrica ajusta os seus em *Sistemas & preços* e *Configurações*.
 
@@ -38,6 +40,7 @@ Os preços e parâmetros iniciais são **exemplos**. Cada fábrica ajusta os seu
 backend/app/
   dxf_import.py    leitura do DXF e detecção dos ambientes
   paginacao.py     distribuição das vigotas e quantitativos
+  resumo.py        resumo de cada orçamento (sistemas, m², vigotas, avisos) usado pela tela inicial
   auth.py          senhas, sessões, papéis e permissões
   contas.py        convites, links de senha e limite de usuários por plano
   migrations/      migrações do banco (Alembic), aplicadas sozinhas ao iniciar

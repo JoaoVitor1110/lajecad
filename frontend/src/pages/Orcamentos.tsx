@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
-import { STATUS_ROTULO } from "../lib/formato";
+import { brl, data, num, numeroOrcamento, STATUS_ROTULO } from "../lib/formato";
 import { useSessao } from "../lib/sessao";
 import type { OrcamentoResumo, Status } from "../lib/tipos";
-import { TabelaOrcamentos } from "./Painel";
 
 const FILTROS: (Status | "todos")[] = ["todos", "rascunho", "enviado", "aprovado", "perdido"];
 
@@ -54,5 +53,40 @@ export function Orcamentos() {
         {visiveis.length ? <TabelaOrcamentos lista={visiveis} /> : <p className="vazio">Nenhum orçamento encontrado.</p>}
       </section>
     </>
+  );
+}
+
+function TabelaOrcamentos({ lista }: { lista: OrcamentoResumo[] }) {
+  return (
+    <div className="tabela-rolagem">
+      <table className="tabela">
+        <thead>
+          <tr>
+            <th>Nº</th>
+            <th>Cliente</th>
+            <th>Obra</th>
+            <th>Data</th>
+            <th>Por</th>
+            <th className="dir">Área</th>
+            <th className="dir">Total</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lista.map((o) => (
+            <tr key={o.id}>
+              <td className="mono"><Link to={`/orcamentos/${o.id}`}>{numeroOrcamento(o.numero)}</Link></td>
+              <td><Link to={`/orcamentos/${o.id}`}>{o.cliente}</Link></td>
+              <td>{o.obra || "—"}</td>
+              <td>{data(o.criado_em)}</td>
+              <td>{o.autor ?? "—"}</td>
+              <td className="dir mono">{num(o.area_m2)} m²</td>
+              <td className="dir mono">{brl(o.total)}</td>
+              <td><span className={`selo ${o.status}`}>{STATUS_ROTULO[o.status]}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

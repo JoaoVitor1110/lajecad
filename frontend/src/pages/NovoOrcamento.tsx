@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { PlantaSVG, type EstiloAmbiente } from "../components/PlantaSVG";
 import { api } from "../lib/api";
 import { brl, corSistema, num } from "../lib/formato";
@@ -17,6 +17,7 @@ interface Escolha {
 
 export function NovoOrcamento() {
   const navegar = useNavigate();
+  const [params] = useSearchParams();
   const [etapa, setEtapa] = useState(0);
   const [sistemas, setSistemas] = useState<Sistema[]>([]);
   const [config, setConfig] = useState<Configuracao | null>(null);
@@ -72,6 +73,16 @@ export function NovoOrcamento() {
     });
 
   const usarExemplo = () => executar(async () => carregarPlanta(await api.get<Planta>("/api/projeto/exemplo")));
+
+  // atalho "Planta de exemplo" do painel: já abre na escolha das lajes
+  useEffect(() => {
+    if (params.get("exemplo") !== "1") return;
+    setCliente({ cliente: "Cliente de exemplo", obra: "Casa térrea 12 × 9 m", cidade: "", telefone: "" });
+    executar(async () => {
+      carregarPlanta(await api.get<Planta>("/api/projeto/exemplo"));
+      setEtapa(2);
+    });
+  }, []);
 
   const paginar = () =>
     executar(async () => {

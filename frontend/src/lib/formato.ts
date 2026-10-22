@@ -2,6 +2,16 @@ const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL
 
 export const brl = (v: number) => moeda.format(v || 0);
 
+/** Valor em reais compacto para eixos e destaques: R$ 950, R$ 8,5 mil, R$ 23 mil, R$ 1,2 mi. */
+export function brlCompacto(v: number) {
+  const a = Math.abs(v || 0);
+  if (a >= 1e6) return `R$ ${(v / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi`;
+  if (a >= 1e3) return `R$ ${(v / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: a < 1e4 ? 1 : 0 })} mil`;
+  return `R$ ${Math.round(v || 0)}`;
+}
+
+export const pct = (v: number | null) => (v === null ? "—" : `${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`);
+
 export const num = (v: number, casas = 2) =>
   (v || 0).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
 

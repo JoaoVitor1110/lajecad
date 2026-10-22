@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from ..auth import Sessao, exigir, sessao_empresa
 from ..db import get_db
-from ..models import Orcamento, Usuario
+from ..models import Orcamento, Usuario, agora
+from ..resumo import resumir
 
 router = APIRouter(prefix="/api/orcamentos", tags=["orcamentos"])
 
@@ -72,7 +73,7 @@ def criar(dados: OrcamentoEntrada, sessao: Sessao = Depends(editar), db: Session
         numero = (db.query(func.max(Orcamento.numero)).filter(Orcamento.empresa_id == sessao.empresa_id)
                   .scalar() or 0) + 1
         o = Orcamento(empresa_id=sessao.empresa_id, numero=numero, criado_por_id=sessao.usuario.id,
-                      **dados.model_dump())
+                      resumo=resumir(dados.dados), status_em=agora(), **dados.model_dump())
         db.add(o)
         try:
             db.commit()
@@ -87,8 +88,11 @@ def criar(dados: OrcamentoEntrada, sessao: Sessao = Depends(editar), db: Session
 def atualizar(orcamento_id: int, dados: OrcamentoEntrada, sessao: Sessao = Depends(editar),
               db: Session = Depends(get_db)):
     o = _orcamento(db, sessao, orcamento_id)
+    if dados.status != o.status:
+        o.status_em = agora()
     for k, v in dados.model_dump().items():
         setattr(o, k, v)
+    o.resumo = resumir(dados.dados)
     db.commit()
     return {**_resumo(o, _autor(db, o)), "dados": o.dados}
 
@@ -97,7 +101,9 @@ def atualizar(orcamento_id: int, dados: OrcamentoEntrada, sessao: Sessao = Depen
 def mudar_status(orcamento_id: int, dados: StatusEntrada, sessao: Sessao = Depends(editar),
                  db: Session = Depends(get_db)):
     o = _orcamento(db, sessao, orcamento_id)
-    o.status = dados.status
+    if dados.status != o.status:
+        o.status = dados.status
+        o.status_em = agora()
     db.commit()
     return _resumo(o, _autor(db, o))
 

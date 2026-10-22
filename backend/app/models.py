@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -88,7 +88,10 @@ class Configuracao(Base):
 
 class Orcamento(Base):
     __tablename__ = "orcamentos"
-    __table_args__ = (UniqueConstraint("empresa_id", "numero", name="uq_orcamentos_empresa_numero"),)
+    __table_args__ = (
+        UniqueConstraint("empresa_id", "numero", name="uq_orcamentos_empresa_numero"),
+        Index("ix_orcamentos_empresa_status", "empresa_id", "status"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id", name="fk_orcamentos_empresa"), index=True)
@@ -103,5 +106,7 @@ class Orcamento(Base):
     area_m2: Mapped[float] = mapped_column(Float, default=0)
     total: Mapped[float] = mapped_column(Float, default=0)
     dados: Mapped[dict] = mapped_column(JSON, default=dict)  # paineis, paginação, itens e preços
+    resumo: Mapped[dict] = mapped_column(JSON, default=dict)  # sistemas, m², vigotas e avisos (para o painel)
+    status_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)  # última mudança de status
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)

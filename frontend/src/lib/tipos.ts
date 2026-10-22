@@ -169,3 +169,41 @@ export interface EmpresaResumo {
   usuarios: number;
   orcamentos: number;
 }
+
+export interface DadosPainel {
+  periodo: { dias: number; inicio: string; agrupamento: "semana" | "mes" };
+  kpis: {
+    orcado: number;
+    orcado_ant: number;
+    orcamentos: number;
+    orcamentos_ant: number;
+    vendido: number;
+    vendido_ant: number;
+    aprovados: number;
+    m2_vendido: number;
+    decididos: number;
+    conversao: number | null;
+    ticket_medio: number | null;
+    preco_m2: number | null;
+  };
+  serie: { rotulo: string; inicio: string; orcado: number; vendido: number }[];
+  vendedores: { nome: string; orcamentos: number; aprovados: number; perdidos: number; vendido: number; conversao: number | null }[];
+  sistemas: { nome: string; area_m2: number; vigotas_ml: number }[];
+  producao: { nome: string; total_un: number; total_ml: number; linhas: { comprimento_m: number; quantidade: number }[] }[];
+  followup: { id: number; numero: number; cliente: string; telefone: string; total: number; dias: number }[];
+  tecnico: { projetos: number; ambientes: number; area_media_m2: number | null; vao_max_m: number | null; com_avisos: number };
+  avisos: { id: number; numero: number; cliente: string; avisos: string[]; total_avisos: number }[];
+  recentes: {
+    id: number;
+    numero: number;
+    cliente: string;
+    obra: string;
+    status: Status;
+    area_m2: number;
+    total: number;
+    ambientes: number;
+    sistemas: string[];
+    vao_max_m: number | null;
+    criado_em: string;
+  }[];
+}

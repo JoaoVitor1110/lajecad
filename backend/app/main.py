@@ -8,7 +8,7 @@ from . import models  # noqa: F401  (registra as tabelas)
 from .config import APP_NAME, STATIC_DIR
 from .db import SessionLocal
 from .migracoes import migrar
-from .routers import admin, auth, cadastros, orcamentos, projeto, usuarios
+from .routers import admin, auth, cadastros, orcamentos, painel, projeto, usuarios
 from .seed import garantir_superadmin
 
 
@@ -28,6 +28,7 @@ app.include_router(cadastros.router)
 app.include_router(orcamentos.router)
 app.include_router(usuarios.router)
 app.include_router(admin.router)
+app.include_router(painel.router)
 
 
 @app.get("/api/saude")
