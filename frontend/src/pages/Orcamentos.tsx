@@ -31,7 +31,7 @@ export function Orcamentos() {
           <h1>Orçamentos</h1>
           <p className="sub">{lista ? `${lista.length} no total` : "Carregando…"}</p>
         </div>
-        {pode("orcamentos.editar") && <Link to="/orcamentos/novo" className="botao primario">Novo orçamento</Link>}
+        {pode("orcamentos.editar") && <Link to="/orcamentos/rapido" className="botao primario">Novo orçamento</Link>}
       </header>
       <div className="filtros">
         <div className="abas">
@@ -75,13 +75,13 @@ function TabelaOrcamentos({ lista }: { lista: OrcamentoResumo[] }) {
         <tbody>
           {lista.map((o) => (
             <tr key={o.id}>
-              <td className="mono"><Link to={`/orcamentos/${o.id}`}>{numeroOrcamento(o.numero)}</Link></td>
+              <td className="num"><Link to={`/orcamentos/${o.id}`}>{numeroOrcamento(o.numero)}</Link></td>
               <td><Link to={`/orcamentos/${o.id}`}>{o.cliente}</Link></td>
               <td>{o.obra || "—"}</td>
               <td>{data(o.criado_em)}</td>
               <td>{o.autor ?? "—"}</td>
-              <td className="dir mono">{num(o.area_m2)} m²</td>
-              <td className="dir mono">{brl(o.total)}</td>
+              <td className="dir num">{num(o.area_m2)} m²</td>
+              <td className="dir num">{brl(o.total)}</td>
               <td><span className={`selo ${o.status}`}>{STATUS_ROTULO[o.status]}</span></td>
             </tr>
           ))}

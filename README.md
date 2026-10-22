@@ -153,6 +153,16 @@ cd backend && .venv/bin/pip install pytest httpx
 TEST_DATABASE_URL=postgresql://usuario:senha@localhost:5432/banco_vazio .venv/bin/python -m pytest   # PostgreSQL
 ```
 
+Testes das telas (Playwright, no navegador contra o app de verdade, com um SQLite novo a cada rodada):
+
+```sh
+cd frontend && npx playwright install chromium   # só na primeira vez
+npm run test:e2e                                 # compila as telas e roda frontend/e2e
+```
+
+**Todo bug corrigido ganha um teste de regressão**: no backend em `backend/tests`, nas telas em
+`frontend/e2e/regressao.spec.ts`, com um comentário dizendo o que quebrava. O teste tem que falhar sem a correção.
+
 Nova migração depois de mudar `models.py`: `cd backend && .venv/bin/alembic revision --autogenerate -m "descricao"`,
 revise o arquivo gerado em `app/migrations/versions` e faça o commit junto.
 

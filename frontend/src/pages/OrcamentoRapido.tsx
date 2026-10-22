@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CondicoesOrcamento } from "../components/CondicoesOrcamento";
+import { TipoOrcamento } from "../components/TipoOrcamento";
 import { api } from "../lib/api";
 import { num } from "../lib/formato";
 import { montarItens } from "../lib/orcamento";
@@ -126,6 +127,7 @@ export function OrcamentoRapido() {
           <h1>Orçamento rápido</h1>
           <p className="sub">Sem planta: informe os cômodos e o preço sai na hora. O projeto pode ser emitido depois da aprovação.</p>
         </div>
+        <TipoOrcamento />
       </header>
 
       {erro && <p className="erro bloco-erro">{erro}</p>}
@@ -159,15 +161,15 @@ export function OrcamentoRapido() {
                 return (
                   <tr key={l.id}>
                     <td><input id={`nome-${l.id}`} aria-label="Nome do cômodo" value={l.nome} onChange={(e) => mudar(l.id, "nome", e.target.value)} /></td>
-                    <td><input id={`vao-${l.id}`} aria-label={`Vão de ${l.nome}`} inputMode="decimal" className="mono" value={l.vao} onChange={(e) => mudar(l.id, "vao", e.target.value)} placeholder="3,50" /></td>
-                    <td><input id={`larg-${l.id}`} aria-label={`Largura de ${l.nome}`} inputMode="decimal" className="mono" value={l.largura} onChange={(e) => mudar(l.id, "largura", e.target.value)} placeholder="4,00" /></td>
+                    <td><input id={`vao-${l.id}`} aria-label={`Vão de ${l.nome}`} inputMode="decimal" className="num" value={l.vao} onChange={(e) => mudar(l.id, "vao", e.target.value)} placeholder="3,50" /></td>
+                    <td><input id={`larg-${l.id}`} aria-label={`Largura de ${l.nome}`} inputMode="decimal" className="num" value={l.largura} onChange={(e) => mudar(l.id, "largura", e.target.value)} placeholder="4,00" /></td>
                     <td>
                       <select id={`sis-${l.id}`} aria-label={`Sistema de ${l.nome}`} value={l.sistema_id} onChange={(e) => mudar(l.id, "sistema_id", Number(e.target.value))}>
                         {sistemas.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
                       </select>
                     </td>
-                    <td className="dir mono">{area > 0 ? `${num(area)} m²` : "—"}</td>
-                    <td className="dir mono">{p ? `${p.resultado.quantitativos.vigotas_un} × ${num(p.resultado.vigotas[0]?.comprimento_m ?? 0)} m` : "—"}</td>
+                    <td className="dir num">{area > 0 ? `${num(area)} m²` : "—"}</td>
+                    <td className="dir num">{p ? `${p.resultado.quantitativos.vigotas_un} × ${num(p.resultado.vigotas[0]?.comprimento_m ?? 0)} m` : "—"}</td>
                     <td><button type="button" className="pequeno perigo" onClick={() => setLinhas(linhas.filter((x) => x.id !== l.id))} aria-label={`Remover ${l.nome}`}>Remover</button></td>
                   </tr>
                 );

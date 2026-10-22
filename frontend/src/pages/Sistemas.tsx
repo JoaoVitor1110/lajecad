@@ -98,7 +98,7 @@ export function Sistemas() {
                         step={c.passo}
                         value={String(s[c.chave])}
                         onChange={(e) => alterar(s.id, c, e.target.value)}
-                        className={c.tipo === "numero" ? "mono" : ""}
+                        className={c.tipo === "numero" ? "num" : ""}
                         readOnly={!pode}
                       />
                     </td>

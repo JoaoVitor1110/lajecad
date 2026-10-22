@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CondicoesOrcamento } from "../components/CondicoesOrcamento";
+import { TipoOrcamento } from "../components/TipoOrcamento";
 import { PlantaSVG, type EstiloAmbiente } from "../components/PlantaSVG";
 import { api } from "../lib/api";
 import { corSistema, num } from "../lib/formato";
@@ -128,6 +129,7 @@ export function NovoOrcamento() {
           <h1>Orçamento pela planta</h1>
           <p className="sub">{cliente.cliente ? `${cliente.cliente}${cliente.obra ? ` · ${cliente.obra}` : ""}` : "Preencha os dados e envie o projeto"}</p>
         </div>
+        <TipoOrcamento />
       </header>
 
       <ol className="etapas">
@@ -335,7 +337,7 @@ function EtapaLajes({ planta, sistemas, escolhas, setEscolhas, sistemaPadrao, se
                   <input id={`amb-${a.id}`} type="checkbox" checked={!!e} onChange={() => alternar(a.id)} />
                   <span className="amb-cor" style={{ background: e ? corSistema(e.sistema_id) : "transparent" }} />
                   <span className="amb-nome">{a.nome}</span>
-                  <span className="mono">{num(a.area_m2)} m²</span>
+                  <span className="num">{num(a.area_m2)} m²</span>
                 </label>
                 {e && (
                   <div className="amb-config">
@@ -365,7 +367,7 @@ function EtapaLajes({ planta, sistemas, escolhas, setEscolhas, sistemaPadrao, se
         </ul>
         <p className="total-linha">
           <span>{Object.keys(escolhas).length} lajes</span>
-          <strong className="mono">{num(area)} m²</strong>
+          <strong className="num">{num(area)} m²</strong>
         </p>
       </div>
     </section>
@@ -402,8 +404,8 @@ function EtapaPaginacao({ planta, paginacao, sistemas }: { planta: Planta; pagin
             {paginacao.paineis.map((p) => (
               <tr key={p.id}>
                 <td><span className="amb-cor" style={{ background: corSistema(p.sistema_id) }} /> {p.nome}</td>
-                <td className="dir mono">{p.resultado.quantitativos.vigotas_un}</td>
-                <td className="dir mono">{num(p.resultado.vao_maximo_m)} m</td>
+                <td className="dir num">{p.resultado.quantitativos.vigotas_un}</td>
+                <td className="dir num">{num(p.resultado.vao_maximo_m)} m</td>
               </tr>
             ))}
           </tbody>
@@ -417,8 +419,8 @@ function EtapaPaginacao({ planta, paginacao, sistemas }: { planta: Planta; pagin
             {paginacao.producao.map((l) => (
               <tr key={`${l.sistema_id}-${l.comprimento_m}`}>
                 <td>{nomeSistema(l.sistema_id)}</td>
-                <td className="dir mono">{num(l.comprimento_m)} m</td>
-                <td className="dir mono">{l.quantidade}</td>
+                <td className="dir num">{num(l.comprimento_m)} m</td>
+                <td className="dir num">{l.quantidade}</td>
               </tr>
             ))}
           </tbody>

@@ -26,10 +26,10 @@ export function CondicoesOrcamento({ opcoes, setOpcoes, calculo }: {
               {calculo.itens.map((i) => (
                 <tr key={i.descricao}>
                   <td>{i.descricao}</td>
-                  <td className="dir mono">{num(i.quantidade)}</td>
+                  <td className="dir num">{num(i.quantidade)}</td>
                   <td>{i.unidade}</td>
-                  <td className="dir mono">{brl(i.preco)}</td>
-                  <td className="dir mono">{brl(i.total)}</td>
+                  <td className="dir num">{brl(i.preco)}</td>
+                  <td className="dir num">{brl(i.total)}</td>
                 </tr>
               ))}
             </tbody>
@@ -47,10 +47,10 @@ export function CondicoesOrcamento({ opcoes, setOpcoes, calculo }: {
           <label>Desconto (%)<input id="op-desc" type="number" min={0} max={100} value={opcoes.desconto_pct} onChange={numero("desconto_pct")} /></label>
         </div>
         <dl className="totais">
-          <div><dt>Subtotal</dt><dd className="mono">{brl(calculo.subtotal)}</dd></div>
-          <div><dt>Área</dt><dd className="mono">{num(calculo.area)} m²</dd></div>
-          <div><dt>Preço por m²</dt><dd className="mono">{brl(calculo.area ? calculo.total / calculo.area : 0)}</dd></div>
-          <div className="total"><dt>Total</dt><dd className="mono">{brl(calculo.total)}</dd></div>
+          <div><dt>Subtotal</dt><dd className="num">{brl(calculo.subtotal)}</dd></div>
+          <div><dt>Área</dt><dd className="num">{num(calculo.area)} m²</dd></div>
+          <div><dt>Preço por m²</dt><dd className="num">{brl(calculo.area ? calculo.total / calculo.area : 0)}</dd></div>
+          <div className="total"><dt>Total</dt><dd className="num">{brl(calculo.total)}</dd></div>
         </dl>
       </div>
     </section>

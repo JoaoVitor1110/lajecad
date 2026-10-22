@@ -84,12 +84,12 @@ export function Logistica() {
                         {editavel && (
                           <td><input id={`fila-${p.id}`} type="checkbox" aria-label={`Selecionar ${numeroProjeto(p.numero)}`} checked={marcados.has(p.id)} onChange={() => alternar(p.id)} /></td>
                         )}
-                        <td className="mono"><Link to={`/projetos/${p.id}`}>{numeroProjeto(p.numero)}</Link></td>
+                        <td className="num"><Link to={`/projetos/${p.id}`}>{numeroProjeto(p.numero)}</Link></td>
                         <td>{p.cliente}{p.obra && <span className="sub"> · {p.obra}</span>}</td>
                         <td>{p.cidade || "—"}</td>
                         <td><span className={`selo projeto-${p.status}`}>{STATUS_PROJETO[p.status]}</span></td>
-                        <td className="dir mono">{num(p.area_m2)} m²</td>
-                        <td className="dir mono">{peso(p.peso_kg)}</td>
+                        <td className="dir num">{num(p.area_m2)} m²</td>
+                        <td className="dir num">{peso(p.peso_kg)}</td>
                         {editavel && <td><button className="pequeno" onClick={() => programar([p.id])}>Programar</button></td>}
                       </tr>
                     ))}
@@ -141,7 +141,7 @@ function ListaEntregas({ entregas, agrupar = false, vazio }: { entregas: Entrega
               return (
                 <li key={e.id}>
                   <Link to={`/logistica/${e.id}`} className="entrega-linha">
-                    <span className="mono entrega-num">{numeroEntrega(e.numero)}</span>
+                    <span className="num entrega-num">{numeroEntrega(e.numero)}</span>
                     <span className="entrega-principal">
                       <strong>{e.cliente || "—"}</strong>
                       <span className="sub">{enderecoEmLinha(e.endereco) || "Endereço não informado"}</span>
@@ -154,7 +154,7 @@ function ListaEntregas({ entregas, agrupar = false, vazio }: { entregas: Entrega
                       <span>{e.motorista?.nome ?? "Sem motorista"}</span>
                       <span className="sub">{e.projetos.map((p) => numeroProjeto(p.numero)).join(", ")}</span>
                     </span>
-                    <span className={`entrega-peso mono${cap && e.peso_kg > cap ? " acima" : ""}`}>{peso(e.peso_kg)}</span>
+                    <span className={`entrega-peso num${cap && e.peso_kg > cap ? " acima" : ""}`}>{peso(e.peso_kg)}</span>
                     <span className={`selo entrega-${e.status}`}>{STATUS_ENTREGA[e.status]}</span>
                   </Link>
                 </li>

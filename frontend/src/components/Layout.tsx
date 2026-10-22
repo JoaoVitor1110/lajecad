@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link as RouterLink, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { PAPEL_ROTULO } from "../lib/formato";
 import { useSessao } from "../lib/sessao";
@@ -13,13 +13,14 @@ interface Link {
   permissao?: string;
 }
 
+// o dia a dia em cima; os cadastros, que mudam pouco, num grupo separado embaixo
 const LINKS_FABRICA: Link[] = [
   { para: "/", rotulo: "Painel", fim: true },
-  { para: "/orcamentos", rotulo: "Orçamentos", fim: true },
-  { para: "/orcamentos/rapido", rotulo: "Orçamento rápido", fim: true, permissao: "orcamentos.editar" },
-  { para: "/orcamentos/novo", rotulo: "Orçamento pela planta", fim: true, permissao: "orcamentos.editar" },
+  { para: "/orcamentos", rotulo: "Orçamentos" },
   { para: "/projetos", rotulo: "Projetos (OF)" },
   { para: "/logistica", rotulo: "Logística" },
+];
+const LINKS_CADASTROS: Link[] = [
   { para: "/sistemas", rotulo: "Sistemas & preços" },
   { para: "/configuracoes", rotulo: "Configurações" },
   { para: "/usuarios", rotulo: "Usuários", permissao: "usuarios.gerenciar" },
@@ -45,7 +46,14 @@ export function Layout() {
   if (!perfil) return null;
   const { usuario, empresa } = perfil;
 
-  const links = empresa ? LINKS_FABRICA.filter((l) => !l.permissao || pode(l.permissao)) : [];
+  const permitidos = (lista: Link[]) => (empresa ? lista.filter((l) => !l.permissao || pode(l.permissao)) : []);
+  const links = permitidos(LINKS_FABRICA);
+  const cadastros = permitidos(LINKS_CADASTROS);
+  const item = (l: Link) => (
+    <NavLink key={l.para} to={l.para} end={l.fim} className={({ isActive }) => (isActive ? "ativo" : "")}>
+      {l.rotulo}
+    </NavLink>
+  );
 
   async function voltarAoAdmin() {
     await entrar(await api.post<{ token: string } & Perfil>("/api/admin/sair-da-empresa"));
@@ -74,12 +82,13 @@ export function Layout() {
           </button>
         </div>
         <div className="lateral-menu" id="menu-principal">
+          {empresa && pode("orcamentos.editar") && (
+            <RouterLink to="/orcamentos/rapido" className="botao primario novo-orcamento">Novo orçamento</RouterLink>
+          )}
           <nav>
-            {links.map((l) => (
-              <NavLink key={l.para} to={l.para} end={l.fim} className={({ isActive }) => (isActive ? "ativo" : "")}>
-                {l.rotulo}
-              </NavLink>
-            ))}
+            {links.map(item)}
+            {cadastros.length > 0 && <span className="nav-grupo">Cadastros</span>}
+            {cadastros.map(item)}
             {usuario.superadmin && (
               <NavLink to="/admin" className={({ isActive }) => `admin-link${isActive ? " ativo" : ""}`}>
                 Empresas (admin)

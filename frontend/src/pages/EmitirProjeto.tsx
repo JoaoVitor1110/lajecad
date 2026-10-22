@@ -99,7 +99,7 @@ export function EmitirProjeto() {
                     <input id={`em-${p.id}`} type="checkbox" checked={marcados.has(p.id)} disabled={!!ja} onChange={() => alternar(p.id)} />
                     <span className="amb-cor" style={{ background: marcados.has(p.id) ? corSistema(p.sistema_id) : "transparent" }} />
                     <span className="amb-nome">{p.nome}<span className="sub"> · {nomeSistema(p.sistema_id)}</span></span>
-                    <span className="mono">{ja ? `já no ${numeroProjeto(ja)}` : `${num(p.resultado.area_m2)} m²`}</span>
+                    <span className="num">{ja ? `já no ${numeroProjeto(ja)}` : `${num(p.resultado.area_m2)} m²`}</span>
                   </label>
                 </li>
               );
@@ -111,7 +111,7 @@ export function EmitirProjeto() {
           </label>
           <p className="total-linha">
             <span>{selecionados.length} ambiente{selecionados.length === 1 ? "" : "s"} · {vigotas} vigotas</span>
-            <strong className="mono">{num(area)} m²</strong>
+            <strong className="num">{num(area)} m²</strong>
           </p>
           <p className="sub">Depois deste, faltam {num(o.situacao.saldo_m2 - area)} m² para emitir.</p>
         </div>

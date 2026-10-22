@@ -78,7 +78,7 @@ export function GraficoColunas({ titulo, dados, series, formatarEixo, formatarVa
             <li key={s.chave}>
               <span className={`chave ${s.classe}`} />
               {s.nome}
-              <strong className="mono">{formatarValor(totais[i])}</strong>
+              <strong className="num">{formatarValor(totais[i])}</strong>
             </li>
           ))}
         </ul>
@@ -97,7 +97,7 @@ export function GraficoColunas({ titulo, dados, series, formatarEixo, formatarVa
               {dados.map((d) => (
                 <tr key={d.rotulo}>
                   <td>{d.rotulo}</td>
-                  {series.map((s) => <td key={s.chave} className="dir mono">{formatarValor(Number(d[s.chave]) || 0)}</td>)}
+                  {series.map((s) => <td key={s.chave} className="dir num">{formatarValor(Number(d[s.chave]) || 0)}</td>)}
                 </tr>
               ))}
             </tbody>
@@ -153,7 +153,7 @@ export function GraficoColunas({ titulo, dados, series, formatarEixo, formatarVa
               {series.map((s) => (
                 <span key={s.chave} className="dica-linha">
                   <span className={`chave-linha ${s.classe}`} />
-                  <strong className="mono">{formatarValor(Number(dados[ativo][s.chave]) || 0)}</strong>
+                  <strong className="num">{formatarValor(Number(dados[ativo][s.chave]) || 0)}</strong>
                   <span>{s.nome}</span>
                 </span>
               ))}

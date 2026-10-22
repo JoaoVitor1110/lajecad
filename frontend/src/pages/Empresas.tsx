@@ -112,7 +112,7 @@ export function Empresas() {
               <tbody>
                 {visiveis.map((e) => (
                   <tr key={e.id} className={e.ativa ? "" : "inativo"}>
-                    <td><strong>{e.nome}</strong>{e.cnpj && <span className="sub mono"> {e.cnpj}</span>}</td>
+                    <td><strong>{e.nome}</strong>{e.cnpj && <span className="sub num"> {e.cnpj}</span>}</td>
                     <td>
                       <select
                         id={`plano-${e.id}`}
@@ -123,8 +123,8 @@ export function Empresas() {
                         {PLANOS.map((p) => <option key={p} value={p}>{PLANO_ROTULO[p]}</option>)}
                       </select>
                     </td>
-                    <td className="dir mono">{e.usuarios}</td>
-                    <td className="dir mono">{e.orcamentos}</td>
+                    <td className="dir num">{e.usuarios}</td>
+                    <td className="dir num">{e.orcamentos}</td>
                     <td>{data(e.criado_em)}</td>
                     <td><span className={`selo ${e.ativa ? "aprovado" : "perdido"}`}>{e.ativa ? "Ativa" : "Suspensa"}</span></td>
                     <td className="acoes-linha">

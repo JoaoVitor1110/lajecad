@@ -75,45 +75,15 @@ export function Painel() {
 
   return (
     <>
+      {/* sem a fileira de atalhos: repetia o menu. O período fica no cabeçalho */}
       <header className="topo">
         <div>
           <h1>Olá, {nomeCurto}</h1>
-          <p className="sub">{perfil?.empresa?.nome}</p>
+          <p className="sub">
+            {perfil?.empresa?.nome}
+            {d && ` · desde ${data(`${d.periodo.inicio}T12:00:00`)}`}
+          </p>
         </div>
-        {podeOrcar && <Link to="/orcamentos/rapido" className="botao primario">Orçamento rápido</Link>}
-      </header>
-
-      <nav className="atalhos" aria-label="Atalhos">
-        {podeOrcar && (
-          <Link to="/orcamentos/rapido" className="atalho">
-            <strong>Orçamento rápido</strong>
-            <span>Cômodos e medidas, sem planta: preço na hora</span>
-          </Link>
-        )}
-        {podeOrcar && (
-          <Link to="/orcamentos/novo" className="atalho">
-            <strong>Orçamento pela planta</strong>
-            <span>Enviar o DXF e paginar as lajes no desenho</span>
-          </Link>
-        )}
-        <Link to="/projetos" className="atalho">
-          <strong>Projetos (OF)</strong>
-          <span>
-            {d ? `${d.tecnico.ofs_abertas} em aberto` : "Ordens de fabricação"}
-            {d?.cota.limite != null && ` · restam ${d.cota.restantes} de ${d.cota.limite} no mês`}
-          </span>
-        </Link>
-        <Link to="/logistica" className="atalho">
-          <strong>Logística</strong>
-          <span>
-            {d
-              ? `${d.logistica.hoje} entrega${d.logistica.hoje === 1 ? "" : "s"} hoje · ${d.logistica.a_programar} a programar`
-              : "Entregas e romaneios"}
-          </span>
-        </Link>
-      </nav>
-
-      <div className="filtro-periodo">
         <div className="abas" role="group" aria-label="Período">
           {PERIODOS.map((p) => (
             <button key={p.dias} className={dias === p.dias ? "ativo" : ""} aria-pressed={dias === p.dias} onClick={() => setDias(p.dias)}>
@@ -121,8 +91,7 @@ export function Painel() {
             </button>
           ))}
         </div>
-        {d && <span className="sub">desde {data(`${d.periodo.inicio}T12:00:00`)}</span>}
-      </div>
+      </header>
 
       {erro && <p className="erro bloco-erro">{erro}</p>}
       {!d ? (
@@ -131,10 +100,11 @@ export function Painel() {
         <div className={`painel${carregando ? " recarregando" : ""}`}>
           {d.recentes.length === 0 && <PrimeirosPassos podeOrcar={podeOrcar} podeEquipe={pode("usuarios.gerenciar")} />}
 
-          <section className="indicadores painel-kpis">
+          <section className="bloco painel-kpis">
             <div className="indicador destaque">
               <span>Vendido</span>
               <strong>{brl(d.kpis.vendido)}</strong>
+              {d.kpis.ticket_medio !== null && <small>ticket médio {brl(d.kpis.ticket_medio)}</small>}
               <Variacao atual={d.kpis.vendido} anterior={d.kpis.vendido_ant} rotulo={rotuloPeriodo} />
             </div>
             <div className="indicador">
@@ -147,11 +117,6 @@ export function Painel() {
               <span>Conversão</span>
               <strong>{pct(d.kpis.conversao)}</strong>
               <small>{d.kpis.decididos ? `${d.kpis.aprovados} aprovados de ${d.kpis.decididos} decididos` : "nenhum orçamento decidido"}</small>
-            </div>
-            <div className="indicador">
-              <span>Ticket médio</span>
-              <strong>{d.kpis.ticket_medio === null ? "—" : brl(d.kpis.ticket_medio)}</strong>
-              <small>por orçamento aprovado</small>
             </div>
             <div className="indicador">
               <span>Preço médio</span>
@@ -185,7 +150,7 @@ export function Painel() {
                     return (
                       <li key={f.id}>
                         <div>
-                          <Link to={`/orcamentos/${f.id}`}><span className="mono">{numeroOrcamento(f.numero)}</span> {f.cliente}</Link>
+                          <Link to={`/orcamentos/${f.id}`}><span className="num">{numeroOrcamento(f.numero)}</span> {f.cliente}</Link>
                           <span className="sub">{brl(f.total)} · parado há {f.dias} dias</span>
                         </div>
                         {zap && <a className="botao pequeno" href={zap} target="_blank" rel="noreferrer">WhatsApp</a>}
@@ -214,14 +179,14 @@ export function Painel() {
                       {d.vendedores.map((v) => (
                         <tr key={v.nome}>
                           <td>{v.nome}</td>
-                          <td className="dir mono">{v.orcamentos}</td>
+                          <td className="dir num">{v.orcamentos}</td>
                           <td>
                             <span className="medidor" title={`${v.aprovados} aprovados, ${v.perdidos} perdidos`}>
                               <span className="medidor-trilho"><span style={{ width: `${(v.conversao ?? 0) * 100}%` }} /></span>
-                              <span className="mono">{pct(v.conversao)}</span>
+                              <span className="num">{pct(v.conversao)}</span>
                             </span>
                           </td>
-                          <td className="dir mono">{brlCompacto(v.vendido)}</td>
+                          <td className="dir num">{brlCompacto(v.vendido)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -241,7 +206,7 @@ export function Painel() {
                     <li key={s.nome}>
                       <span className="barra-nome">{s.nome}</span>
                       <span className="barra-trilho"><span className="serie-1-fundo" style={{ width: `${(s.area_m2 / d.sistemas[0].area_m2) * 100}%` }} /></span>
-                      <span className="barra-valor mono">{num(s.area_m2, 0)} m²</span>
+                      <span className="barra-valor num">{num(s.area_m2, 0)} m²</span>
                     </li>
                   ))}
                 </ul>
@@ -259,11 +224,11 @@ export function Painel() {
                     <li key={p.nome}>
                       <div className="producao-cabeca">
                         <strong>{p.nome}</strong>
-                        <span className="mono">{num(p.total_ml, 0)} m · {p.total_un} un</span>
+                        <span className="num">{num(p.total_ml, 0)} m · {p.total_un} un</span>
                       </div>
                       <div className="chips">
                         {p.linhas.slice(0, 6).map((l) => (
-                          <span key={l.comprimento_m} className="chip mono">{num(l.comprimento_m)} m × {l.quantidade}</span>
+                          <span key={l.comprimento_m} className="chip num">{num(l.comprimento_m)} m × {l.quantidade}</span>
                         ))}
                         {p.linhas.length > 6 && <span className="chip">+{p.linhas.length - 6} medidas</span>}
                       </div>
@@ -280,7 +245,7 @@ export function Painel() {
                 <div>
                   <h2>Próximas entregas</h2>
                   <p className="sub">
-                    {d.logistica.a_programar} projeto{d.logistica.a_programar === 1 ? "" : "s"} esperando entrega
+                    {d.logistica.hoje} hoje · {d.logistica.a_programar} projeto{d.logistica.a_programar === 1 ? "" : "s"} esperando entrega
                     {d.logistica.atrasadas > 0 && ` · ${d.logistica.atrasadas} atrasada${d.logistica.atrasadas === 1 ? "" : "s"}`}
                   </p>
                 </div>
@@ -291,16 +256,16 @@ export function Painel() {
               ) : (
                 <div className="tabela-rolagem">
                   <table className="tabela compacta">
-                    <thead><tr><th>Entrega</th><th>Quando</th><th>Cliente</th><th>Cidade</th><th>Veículo</th><th className="dir">Peso</th><th>Situação</th></tr></thead>
+                    <thead><tr><th>Entrega</th><th>Quando</th><th>Cliente</th><th className="so-largo">Cidade</th><th className="so-largo">Veículo</th><th className="dir so-largo">Peso</th><th>Situação</th></tr></thead>
                     <tbody>
                       {d.logistica.proximas.map((e) => (
                         <tr key={e.id}>
-                          <td className="mono"><Link to={`/logistica/${e.id}`}>{numeroEntrega(e.numero)}</Link></td>
+                          <td className="num"><Link to={`/logistica/${e.id}`}>{numeroEntrega(e.numero)}</Link></td>
                           <td>{diaAgenda(e.data)} · {PERIODO_ROTULO[e.periodo]}</td>
                           <td>{e.cliente || "—"}</td>
-                          <td>{e.cidade || "—"}</td>
-                          <td>{e.veiculo ?? "a definir"}{e.motorista && <span className="sub"> · {e.motorista}</span>}</td>
-                          <td className="dir mono">{peso(e.peso_kg)}</td>
+                          <td className="so-largo">{e.cidade || "—"}</td>
+                          <td className="so-largo">{e.veiculo ?? "a definir"}{e.motorista && <span className="sub"> · {e.motorista}</span>}</td>
+                          <td className="dir num so-largo">{peso(e.peso_kg)}</td>
                           <td><span className={`selo entrega-${e.status}`}>{STATUS_ENTREGA[e.status]}</span></td>
                         </tr>
                       ))}
@@ -315,12 +280,10 @@ export function Painel() {
             <section className="bloco">
               <h2>Técnico</h2>
               <dl className="mini-stats">
-                <div><dt>Projetos paginados</dt><dd className="mono">{d.tecnico.projetos}</dd></div>
-                <div><dt>Ambientes</dt><dd className="mono">{d.tecnico.ambientes}</dd></div>
-                <div><dt>Área média</dt><dd className="mono">{d.tecnico.area_media_m2 === null ? "—" : `${num(d.tecnico.area_media_m2, 0)} m²`}</dd></div>
-                <div><dt>Maior vão</dt><dd className="mono">{d.tecnico.vao_max_m ? `${num(d.tecnico.vao_max_m)} m` : "—"}</dd></div>
-                <div><dt>Projetos emitidos</dt><dd className="mono">{d.tecnico.projetos_emitidos}</dd></div>
-                <div><dt>Falta emitir (aprovados)</dt><dd className="mono">{num(d.tecnico.saldo_m2, 0)} m²</dd></div>
+                <div><dt>OFs em aberto</dt><dd className="num">{d.tecnico.ofs_abertas}</dd></div>
+                <div><dt>Falta emitir (aprovados)</dt><dd className="num">{num(d.tecnico.saldo_m2, 0)} m²</dd></div>
+                <div><dt>Área média</dt><dd className="num">{d.tecnico.area_media_m2 === null ? "—" : `${num(d.tecnico.area_media_m2, 0)} m²`}</dd></div>
+                <div><dt>Maior vão</dt><dd className="num">{d.tecnico.vao_max_m ? `${num(d.tecnico.vao_max_m)} m` : "—"}</dd></div>
               </dl>
               <p className="sub cota-linha">
                 {d.cota.limite === null
@@ -336,7 +299,7 @@ export function Painel() {
                     <li key={a.id}>
                       <span className="icone-aviso" aria-hidden="true">!</span>
                       <div>
-                        <Link to={`/orcamentos/${a.id}`}><span className="mono">{numeroOrcamento(a.numero)}</span> {a.cliente}</Link>
+                        <Link to={`/orcamentos/${a.id}`}><span className="num">{numeroOrcamento(a.numero)}</span> {a.cliente}</Link>
                         <span className="sub">{a.avisos[0]}</span>
                         {a.total_avisos > 1 && <span className="sub">e mais {a.total_avisos - 1} aviso{a.total_avisos > 2 ? "s" : ""}</span>}
                       </div>
@@ -348,26 +311,24 @@ export function Painel() {
 
             <section className="bloco">
               <div className="filtros">
-                <h2>Últimos projetos</h2>
+                <h2>Últimos orçamentos</h2>
                 <Link to="/orcamentos">Ver todos</Link>
               </div>
               {d.recentes.length === 0 ? (
-                <p className="vazio-mini">Os projetos aparecem aqui depois do primeiro orçamento.</p>
+                <p className="vazio-mini">Os orçamentos aparecem aqui depois do primeiro.</p>
               ) : (
                 <div className="tabela-rolagem">
                   <table className="tabela compacta">
                     <thead>
-                      <tr><th>Nº</th><th>Cliente</th><th className="dir">Ambientes</th><th className="dir">Área</th><th>Sistemas</th><th className="dir">Maior vão</th><th>Status</th></tr>
+                      <tr><th>Nº</th><th>Cliente</th><th className="dir">Área</th><th className="so-largo">Sistemas</th><th>Situação</th></tr>
                     </thead>
                     <tbody>
                       {d.recentes.map((r) => (
                         <tr key={r.id}>
-                          <td className="mono"><Link to={`/orcamentos/${r.id}`}>{numeroOrcamento(r.numero)}</Link></td>
-                          <td><Link to={`/orcamentos/${r.id}`}>{r.cliente}</Link>{r.obra && <span className="sub"> · {r.obra}</span>}</td>
-                          <td className="dir mono">{r.ambientes || "—"}</td>
-                          <td className="dir mono">{num(r.area_m2, 0)} m²</td>
-                          <td>{r.sistemas.length ? r.sistemas.join(", ") : "—"}</td>
-                          <td className="dir mono">{r.vao_max_m ? `${num(r.vao_max_m)} m` : "—"}</td>
+                          <td className="num"><Link to={`/orcamentos/${r.id}`}>{numeroOrcamento(r.numero)}</Link></td>
+                          <td><Link to={`/orcamentos/${r.id}`}>{r.cliente}</Link>{r.obra && <span className="sub so-largo"> · {r.obra}</span>}</td>
+                          <td className="dir num">{num(r.area_m2, 0)} m²</td>
+                          <td className="so-largo">{r.sistemas.length ? r.sistemas.join(", ") : "—"}</td>
                           <td><span className={`selo ${r.status}`}>{STATUS_ROTULO[r.status]}</span></td>
                         </tr>
                       ))}

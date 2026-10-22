@@ -1,0 +1,119 @@
+/**
+ * Testes de regressão das telas: cada teste nasceu de um bug encontrado e corrigido.
+ * Bug novo nas telas → teste novo aqui, descrevendo o que quebrava.
+ */
+import { expect, test, type Browser, type BrowserContextOptions } from "@playwright/test";
+import { CELULAR, COMPUTADOR, fabricaComDados, larguraDaPagina, paginaLogada } from "./dados";
+
+let token = "";
+let base = "";
+
+test.beforeAll(async ({ playwright }, info) => {
+  base = info.project.use.baseURL!;
+  const api = await playwright.request.newContext({ baseURL: base });
+  token = await fabricaComDados(api);
+  await api.dispose();
+});
+
+const abrir = (browser: Browser, opcoes: BrowserContextOptions) => paginaLogada(browser, token, { ...opcoes, baseURL: base });
+
+test("celular: a barra do topo não estica em página curta", async ({ browser }) => {
+  // bug: a grade da página dividia a altura da tela entre a barra e o conteúdo, e a barra ficava com 232px
+  const p = await abrir(browser, CELULAR);
+  await p.goto("/conta");
+  await expect(p.locator(".menu-botao")).toBeVisible();
+  const altura = await p.locator(".lateral").evaluate((e) => e.getBoundingClientRect().height);
+  expect(altura).toBeLessThan(80);
+  await p.context().close();
+});
+
+test("celular: menu hambúrguer abre, fecha ao navegar, com Esc e tocando fora", async ({ browser }) => {
+  const p = await abrir(browser, CELULAR);
+  await p.goto("/");
+  const menu = p.locator("#menu-principal");
+  await expect(menu).toBeHidden();
+  await p.locator(".menu-botao").tap();
+  await expect(menu).toBeVisible();
+  await expect(p.locator(".menu-botao")).toHaveAttribute("aria-expanded", "true");
+  await menu.getByRole("link", { name: "Projetos (OF)" }).tap();
+  await expect(p).toHaveURL(/\/projetos$/);
+  await expect(menu).toBeHidden();
+  await p.locator(".menu-botao").tap();
+  await p.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await p.locator(".menu-botao").tap();
+  await p.mouse.click(200, 780);
+  await expect(menu).toBeHidden();
+  await p.context().close();
+});
+
+test("painel: a linha do plano não fica colada nos números do bloco Técnico", async ({ browser }) => {
+  // bug: a regra genérica de subtítulo do painel (margem negativa) vencia a margem da linha do plano
+  const p = await abrir(browser, COMPUTADOR);
+  await p.goto("/");
+  const cota = p.locator(".cota-linha");
+  await expect(cota).toBeVisible();
+  const folga = await cota.evaluate((e) => e.getBoundingClientRect().top - e.previousElementSibling!.getBoundingClientRect().bottom);
+  expect(folga).toBeGreaterThanOrEqual(10);
+  await p.context().close();
+});
+
+test("celular: a entrega na agenda mostra número, quando e peso", async ({ browser }) => {
+  // bug: no celular a linha da entrega escondia tudo menos o cliente e a situação
+  const p = await abrir(browser, CELULAR);
+  await p.goto("/logistica");
+  const linha = p.locator(".entrega-linha").first();
+  for (const parte of [".entrega-num", ".entrega-principal", ".entrega-quando", ".entrega-peso", ".selo"]) {
+    await expect(linha.locator(parte)).toBeVisible();
+  }
+  await p.context().close();
+});
+
+test("celular: a faixa de indicadores do painel não deixa célula vazia", async ({ browser }) => {
+  // bug: com 4 indicadores em 2 colunas e o primeiro ocupando a linha toda, sobrava um buraco cinza
+  const p = await abrir(browser, CELULAR);
+  await p.goto("/");
+  const faixa = p.locator(".painel-kpis");
+  await expect(faixa).toBeVisible();
+  const { ocupada, total } = await faixa.evaluate((e) => {
+    const area = (r: DOMRect) => r.width * r.height;
+    return {
+      ocupada: [...e.children].reduce((s, c) => s + area(c.getBoundingClientRect()), 0),
+      total: e.clientWidth * e.clientHeight,
+    };
+  });
+  expect(ocupada / total).toBeGreaterThan(0.97);
+  await p.context().close();
+});
+
+test("celular: as tabelas do painel mostram a situação inteira", async ({ browser }) => {
+  // bug: a coluna Situação ficava cortada fora da tela em Próximas entregas e Últimos orçamentos
+  const p = await abrir(browser, CELULAR);
+  await p.goto("/");
+  const selos = p.locator(".painel .tabela .selo");
+  await expect(selos.first()).toBeVisible();
+  for (const selo of await selos.all()) {
+    const direita = await selo.evaluate((e) => e.getBoundingClientRect().right);
+    expect(direita).toBeLessThanOrEqual(390);
+  }
+  await p.context().close();
+});
+
+test("celular: nenhuma tela tem rolagem lateral", async ({ browser }) => {
+  // bugs: tabelas da proposta, abas e cabeçalho do documento empurravam a página para os lados
+  const p = await abrir(browser, CELULAR);
+  const rotas = ["/", "/orcamentos", "/orcamentos/rapido", "/orcamentos/novo", "/projetos", "/logistica", "/logistica/frota", "/sistemas", "/configuracoes", "/usuarios", "/conta"];
+  for (const rota of rotas) {
+    await p.goto(rota);
+    await p.waitForLoadState("networkidle");
+    expect(await larguraDaPagina(p), rota).toBeLessThanOrEqual(390);
+  }
+  // telas com documento: abre o primeiro de cada lista
+  for (const [lista, link] of [["/orcamentos", ".tabela a[href^='/orcamentos/']"], ["/projetos", ".tabela a[href^='/projetos/']"], ["/logistica", ".entrega-linha"]]) {
+    await p.goto(lista);
+    await p.locator(link).first().click();
+    await p.waitForLoadState("networkidle");
+    expect(await larguraDaPagina(p), p.url()).toBeLessThanOrEqual(390);
+  }
+  await p.context().close();
+});

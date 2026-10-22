@@ -65,10 +65,10 @@ export function ProjetoDocumento({ projeto }: { projeto: ProjetoCompleto }) {
                   <tr key={p.id}>
                     <td>{p.nome}</td>
                     <td>{nomeSistema(p.sistema_id)}</td>
-                    <td className="dir mono">{c ? `${num(c.vao_m)} × ${num(c.largura_m)} m` : "na planta"}</td>
-                    <td className="dir mono">{num(p.resultado.area_m2)} m²</td>
-                    <td className="dir mono">{num(p.resultado.vao_maximo_m)} m</td>
-                    <td className="dir mono">{p.resultado.quantitativos.vigotas_un}</td>
+                    <td className="dir num">{c ? `${num(c.vao_m)} × ${num(c.largura_m)} m` : "na planta"}</td>
+                    <td className="dir num">{num(p.resultado.area_m2)} m²</td>
+                    <td className="dir num">{num(p.resultado.vao_maximo_m)} m</td>
+                    <td className="dir num">{p.resultado.quantitativos.vigotas_un}</td>
                   </tr>
                 );
               })}
@@ -87,14 +87,14 @@ export function ProjetoDocumento({ projeto }: { projeto: ProjetoCompleto }) {
                 {d.producao.map((l) => (
                   <tr key={`${l.sistema_id}-${l.comprimento_m}`}>
                     <td>{nomeSistema(l.sistema_id)}</td>
-                    <td className="dir mono">{num(l.comprimento_m)} m</td>
-                    <td className="dir mono">{l.quantidade}</td>
+                    <td className="dir num">{num(l.comprimento_m)} m</td>
+                    <td className="dir num">{l.quantidade}</td>
                     <td className="centro"><span className="caixa-marcar" aria-hidden="true" /></td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
-                <tr><td colSpan={2}>Total</td><td className="dir mono">{d.quantitativos.vigotas_un}</td><td className="dir mono">{num(d.quantitativos.vigotas_ml)} m</td></tr>
+                <tr><td colSpan={2}>Total</td><td className="dir num">{d.quantitativos.vigotas_un}</td><td className="dir num">{num(d.quantitativos.vigotas_ml)} m</td></tr>
               </tfoot>
             </table>
           </div>
@@ -102,10 +102,10 @@ export function ProjetoDocumento({ projeto }: { projeto: ProjetoCompleto }) {
         <div>
           <h3>Materiais da obra</h3>
           <dl className="materiais">
-            <div><dt>Blocos de enchimento</dt><dd className="mono">{d.quantitativos.blocos_un} un</dd></div>
-            <div><dt>Tela soldada (painel 2,0 × 3,0 m)</dt><dd className="mono">{d.quantitativos.tela_paineis} pç</dd></div>
-            <div><dt>Escoras</dt><dd className="mono">{d.quantitativos.escoras_un} un</dd></div>
-            <div><dt>Concreto da capa</dt><dd className="mono">{num(d.quantitativos.concreto_m3)} m³</dd></div>
+            <div><dt>Blocos de enchimento</dt><dd className="num">{d.quantitativos.blocos_un} un</dd></div>
+            <div><dt>Tela soldada (painel 2,0 × 3,0 m)</dt><dd className="num">{d.quantitativos.tela_paineis} pç</dd></div>
+            <div><dt>Escoras</dt><dd className="num">{d.quantitativos.escoras_un} un</dd></div>
+            <div><dt>Concreto da capa</dt><dd className="num">{num(d.quantitativos.concreto_m3)} m³</dd></div>
           </dl>
           {(d.avisos.length > 0 || projeto.observacoes) && <h3>Observações</h3>}
           {d.avisos.map((a) => <p key={a} className="aviso aviso-doc">{a}</p>)}

@@ -5,3 +5,5 @@ __pycache__/
 *.db
 .env
 *.tsbuildinfo
+test-results/
+playwright-report/

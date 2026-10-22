@@ -159,7 +159,7 @@ export function EntregaForm() {
                   <li key={p.id} className={projetos.includes(p.id) ? "marcado" : ""}>
                     <label className="check">
                       <input id={`proj-${p.id}`} type="checkbox" checked={projetos.includes(p.id)} onChange={() => alternarProjeto(p.id)} />
-                      <span className="mono">{numeroProjeto(p.numero)}</span>
+                      <span className="num">{numeroProjeto(p.numero)}</span>
                       <span className="amb-nome">{p.cliente}<span className="sub"> · {p.obra || p.cidade}</span></span>
                       <span className={`selo projeto-${p.status}`}>{STATUS_PROJETO[p.status]}</span>
                     </label>
@@ -238,9 +238,9 @@ export function EntregaForm() {
           {previa && (
             <>
               <dl className="totais">
-                <div><dt>Área</dt><dd className="mono">{num(previa.area_m2)} m²</dd></div>
-                <div><dt>Itens</dt><dd className="mono">{previa.itens.length}</dd></div>
-                <div className="total"><dt>Peso</dt><dd className="mono">{peso(previa.peso_kg)}</dd></div>
+                <div><dt>Área</dt><dd className="num">{num(previa.area_m2)} m²</dd></div>
+                <div><dt>Itens</dt><dd className="num">{previa.itens.length}</dd></div>
+                <div className="total"><dt>Peso</dt><dd className="num">{peso(previa.peso_kg)}</dd></div>
               </dl>
               {veiculo?.capacidade_kg ? (
                 <div className="capacidade" title={`${Math.round(pct)}% da capacidade`}>

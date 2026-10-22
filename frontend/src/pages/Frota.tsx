@@ -96,13 +96,13 @@ export function Frota() {
                 {veiculos.map((v) => (
                   <tr key={v.id} className={`${editados.has(`v${v.id}`) ? "editado" : ""} ${v.ativo ? "" : "inativo"}`}>
                     <td><input id={`vn-${v.id}`} aria-label="Modelo" readOnly={!pode} value={v.nome} onChange={(e) => mudarV(v.id, "nome", e.target.value)} /></td>
-                    <td><input id={`vp-${v.id}`} aria-label="Placa" readOnly={!pode} className="mono" value={v.placa} onChange={(e) => mudarV(v.id, "placa", e.target.value)} /></td>
+                    <td><input id={`vp-${v.id}`} aria-label="Placa" readOnly={!pode} className="num" value={v.placa} onChange={(e) => mudarV(v.id, "placa", e.target.value)} /></td>
                     <td>
                       <select id={`vt-${v.id}`} aria-label="Tipo" disabled={!pode} value={v.tipo} onChange={(e) => mudarV(v.id, "tipo", e.target.value)}>
                         {[...new Set([v.tipo, ...TIPOS])].filter(Boolean).map((t) => <option key={t}>{t}</option>)}
                       </select>
                     </td>
-                    <td><input id={`vc-${v.id}`} aria-label="Capacidade" readOnly={!pode} className="mono" type="number" value={v.capacidade_kg} onChange={(e) => mudarV(v.id, "capacidade_kg", Number(e.target.value))} /></td>
+                    <td><input id={`vc-${v.id}`} aria-label="Capacidade" readOnly={!pode} className="num" type="number" value={v.capacidade_kg} onChange={(e) => mudarV(v.id, "capacidade_kg", Number(e.target.value))} /></td>
                     <td><input id={`va-${v.id}`} aria-label="Ativo" type="checkbox" disabled={!pode} checked={v.ativo} onChange={(e) => mudarV(v.id, "ativo", e.target.checked)} /></td>
                     <td>{pode && editados.has(`v${v.id}`) && <button className="pequeno primario" onClick={() => salvarV(v)}>Salvar</button>}</td>
                   </tr>

@@ -82,7 +82,7 @@ export function DefinirSenha() {
                 ? `Você foi convidado${info.empresa ? ` para a ${info.empresa}` : ""}. Crie sua senha para entrar.`
                 : "Crie uma nova senha para a sua conta."}
               <br />
-              <span className="mono">{info.email}</span>
+              <span className="num">{info.email}</span>
             </p>
             {info.tipo === "convite" && (
               <label>

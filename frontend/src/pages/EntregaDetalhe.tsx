@@ -119,7 +119,7 @@ export function EntregaDetalhe() {
             <h3>Projetos (OF)</h3>
             {e.projetos.map((p) => (
               <p key={p.id}>
-                <Link to={`/projetos/${p.id}`} className="mono">{numeroProjeto(p.numero)}</Link> · {num(p.area_m2)} m²
+                <Link to={`/projetos/${p.id}`} className="num">{numeroProjeto(p.numero)}</Link> · {num(p.area_m2)} m²
                 <span className="sub"> · <Link to={`/orcamentos/${p.orcamento_id}`}>orçamento</Link></span>
               </p>
             ))}
@@ -139,10 +139,10 @@ export function EntregaDetalhe() {
                   {g.itens.map((i, n) => (
                     <tr key={n}>
                       <td>{i.descricao}</td>
-                      <td className="mono">{numeroProjeto(i.projeto_numero)}</td>
-                      <td className="dir mono">{num(i.quantidade, i.quantidade % 1 ? 2 : 0)}</td>
+                      <td className="num">{numeroProjeto(i.projeto_numero)}</td>
+                      <td className="dir num">{num(i.quantidade, i.quantidade % 1 ? 2 : 0)}</td>
                       <td>{i.unidade}</td>
-                      <td className="dir mono">{peso(i.peso_kg)}</td>
+                      <td className="dir num">{peso(i.peso_kg)}</td>
                       <td className="centro"><span className="caixa-marcar" aria-hidden="true" /></td>
                       <td className="centro"><span className="caixa-marcar" aria-hidden="true" /></td>
                     </tr>
@@ -152,7 +152,7 @@ export function EntregaDetalhe() {
               <tfoot>
                 <tr className="total">
                   <td colSpan={4}>Peso total{cap ? ` · capacidade do veículo ${peso(cap)}` : ""}</td>
-                  <td className="dir mono">{peso(e.peso_kg)}</td>
+                  <td className="dir num">{peso(e.peso_kg)}</td>
                   <td colSpan={2} />
                 </tr>
               </tfoot>

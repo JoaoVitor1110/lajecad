@@ -1,0 +1,79 @@
+import type { APIRequestContext, Browser, BrowserContextOptions, Page } from "@playwright/test";
+
+export const CELULAR: BrowserContextOptions = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+export const COMPUTADOR: BrowserContextOptions = { viewport: { width: 1440, height: 900 } };
+
+const SENHA = "senha-forte-123";
+
+async function json<T = any>(resposta: Promise<{ ok(): boolean; status(): number; text(): Promise<string>; json(): Promise<any> }>): Promise<T> {
+  const r = await resposta;
+  if (!r.ok()) throw new Error(`API ${r.status()}: ${await r.text()}`);
+  return r.json();
+}
+
+function amanha(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Cria pela API uma fábrica nova com dois orçamentos aprovados, três projetos (OF), um veículo e uma entrega
+ * programada para amanhã. Devolve o token do dono para entrar nas telas já logado.
+ */
+export async function fabricaComDados(api: APIRequestContext): Promise<string> {
+  const admin = await json(api.post("/api/auth/login", { data: { email: "suporte@lajecad.com.br", senha: "senha-do-suporte" } }));
+  const email = `dono-${Date.now()}-${Math.floor(Math.random() * 1e6)}@teste.com.br`;
+  const criada = await json(api.post("/api/admin/empresas", {
+    headers: { Authorization: `Bearer ${admin.token}` },
+    data: { nome: "Lajes Horizonte", plano: "fabrica", dono_nome: "Carla Souza", dono_email: email },
+  }));
+  const { token } = await json(api.post("/api/auth/definir-senha", { data: { token: criada.token, senha: SENHA } }));
+  const h = { Authorization: `Bearer ${token}` };
+
+  const sistema = (await json<any[]>(api.get("/api/sistemas", { headers: h })))[1];
+  async function orcamento(cliente: string, cidade: string, comodos: [string, number, number][]) {
+    const paineis = comodos.map(([nome, vao, larg], i) => ({
+      id: `C${i + 1}`, nome, pontos: [[0, 0], [larg, 0], [larg, vao], [0, vao]], sistema_id: sistema.id, direcao: "y",
+    }));
+    const paginacao = await json(api.post("/api/projeto/paginar", { headers: h, data: { paineis } }));
+    const area = paginacao.paineis.reduce((s: number, p: any) => s + p.resultado.area_m2, 0);
+    const o = await json(api.post("/api/orcamentos", {
+      headers: h,
+      data: {
+        cliente, obra: "Sobrado", cidade, telefone: "(16) 99812-4410", area_m2: area, total: area * 70,
+        dados: { tipo: "rapido", paginacao, sistemas: [sistema], comodos: paineis.map((p) => ({ id: p.id, nome: p.nome })) },
+      },
+    }));
+    await json(api.patch(`/api/orcamentos/${o.id}/status`, { headers: h, data: { status: "aprovado" } }));
+    return o;
+  }
+  const o1 = await orcamento("Construtora Silva Engenharia e Comércio", "Sertãozinho - SP", [["Laje garagem", 4.5, 8], ["Área gourmet", 3.8, 6]]);
+  const o2 = await orcamento("Marcos Pereira", "Ribeirão Preto - SP", [["Sala", 4, 5]]);
+  const p1 = await json(api.post("/api/projetos", { headers: h, data: { orcamento_id: o1.id, paineis: ["C1"] } }));
+  await json(api.post("/api/projetos", { headers: h, data: { orcamento_id: o1.id, paineis: ["C2"] } }));
+  await json(api.post("/api/projetos", { headers: h, data: { orcamento_id: o2.id, paineis: ["C1"] } }));
+
+  const veiculo = await json(api.post("/api/veiculos", {
+    headers: h, data: { nome: "VW 24.250 (Munck)", placa: "EQX0D77", tipo: "Munck", capacidade_kg: 8000 },
+  }));
+  await json(api.post("/api/entregas", {
+    headers: h,
+    data: {
+      projetos: [p1.id], data: amanha(), periodo: "tarde", veiculo_id: veiculo.id,
+      endereco: { logradouro: "Av. Antônio Paschoal", numero: "1200", bairro: "Centro", cidade: "Sertãozinho - SP" },
+      contato_nome: "Marcos", contato_telefone: "(16) 99812-4410",
+    },
+  }));
+  return token;
+}
+
+/** Abre uma página já logada com o token (o app guarda a sessão em localStorage). */
+export async function paginaLogada(browser: Browser, token: string, opcoes: BrowserContextOptions): Promise<Page> {
+  const contexto = await browser.newContext(opcoes);
+  await contexto.addInitScript((t) => localStorage.setItem("lajecad.token", t), token);
+  return contexto.newPage();
+}
+
+/** Largura total da página: maior que a tela significa rolagem lateral. */
+export const larguraDaPagina = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth);

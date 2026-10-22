@@ -105,9 +105,9 @@ export function OrcamentoDetalhe() {
 
       <section className="bloco situacao nao-imprimir">
         <div className="situacao-numeros">
-          <div><span>Orçado</span><strong className="mono">{num(o.area_m2)} m²</strong></div>
-          <div><span>Já em projeto</span><strong className="mono">{num(situacao.area_emitida_m2)} m²</strong></div>
-          <div><span>Falta emitir</span><strong className="mono">{num(situacao.saldo_m2)} m²</strong><small>{situacao.ambientes_restantes} ambiente{situacao.ambientes_restantes === 1 ? "" : "s"}</small></div>
+          <div><span>Orçado</span><strong className="num">{num(o.area_m2)} m²</strong></div>
+          <div><span>Já em projeto</span><strong className="num">{num(situacao.area_emitida_m2)} m²</strong></div>
+          <div><span>Falta emitir</span><strong className="num">{num(situacao.saldo_m2)} m²</strong><small>{situacao.ambientes_restantes} ambiente{situacao.ambientes_restantes === 1 ? "" : "s"}</small></div>
         </div>
         <div className="situacao-projetos">
           {situacao.projetos.length === 0 ? (
@@ -116,7 +116,7 @@ export function OrcamentoDetalhe() {
             <ul>
               {situacao.projetos.map((p) => (
                 <li key={p.id}>
-                  <Link to={`/projetos/${p.id}`} className="mono">{numeroProjeto(p.numero)}</Link>
+                  <Link to={`/projetos/${p.id}`} className="num">{numeroProjeto(p.numero)}</Link>
                   <span>{p.ambientes} ambiente{p.ambientes === 1 ? "" : "s"} · {num(p.area_m2)} m²</span>
                   <span className={`selo projeto-${p.status}`}>{STATUS_PROJETO[p.status]}</span>
                 </li>
@@ -163,9 +163,9 @@ export function OrcamentoDetalhe() {
                       <tr key={p.id}>
                         <td>{p.nome}</td>
                         <td>{nomeSistema(p.sistema_id)}</td>
-                        <td className="dir mono">{cm ? `${num(cm.vao_m)} × ${num(cm.largura_m)} m` : "—"}</td>
-                        <td className="dir mono">{num(p.resultado.area_m2)} m²</td>
-                        <td className="dir mono">{p.resultado.quantitativos.vigotas_un} × {comps.map((x) => num(x)).join("/")} m</td>
+                        <td className="dir num">{cm ? `${num(cm.vao_m)} × ${num(cm.largura_m)} m` : "—"}</td>
+                        <td className="dir num">{num(p.resultado.area_m2)} m²</td>
+                        <td className="dir num">{p.resultado.quantitativos.vigotas_un} × {comps.map((x) => num(x)).join("/")} m</td>
                       </tr>
                     );
                   })}
@@ -196,23 +196,23 @@ export function OrcamentoDetalhe() {
                 {dados.itens.map((i) => (
                   <tr key={i.descricao}>
                     <td>{i.descricao}</td>
-                    <td className="dir mono">{num(i.quantidade)}</td>
+                    <td className="dir num">{num(i.quantidade)}</td>
                     <td>{i.unidade}</td>
-                    <td className="dir mono">{brl(i.preco)}</td>
-                    <td className="dir mono">{brl(i.total)}</td>
+                    <td className="dir num">{brl(i.preco)}</td>
+                    <td className="dir num">{brl(i.total)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 {(dados.opcoes.margem_pct > 0 || dados.opcoes.desconto_pct > 0) && (
-                  <tr><td colSpan={4}>Subtotal</td><td className="dir mono">{brl(dados.subtotal)}</td></tr>
+                  <tr><td colSpan={4}>Subtotal</td><td className="dir num">{brl(dados.subtotal)}</td></tr>
                 )}
                 {dados.opcoes.desconto_pct > 0 && (
-                  <tr><td colSpan={4}>Desconto</td><td className="dir mono">{num(dados.opcoes.desconto_pct, 1)}%</td></tr>
+                  <tr><td colSpan={4}>Desconto</td><td className="dir num">{num(dados.opcoes.desconto_pct, 1)}%</td></tr>
                 )}
                 <tr className="total">
                   <td colSpan={4}>Total · {num(o.area_m2)} m² · {brl(o.area_m2 ? o.total / o.area_m2 : 0)}/m²</td>
-                  <td className="dir mono">{brl(o.total)}</td>
+                  <td className="dir num">{brl(o.total)}</td>
                 </tr>
               </tfoot>
             </table>

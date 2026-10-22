@@ -57,11 +57,11 @@ export function Projetos() {
               <tbody>
                 {visiveis.map((p) => (
                   <tr key={p.id}>
-                    <td className="mono"><Link to={`/projetos/${p.id}`}>{numeroProjeto(p.numero)}</Link></td>
+                    <td className="num"><Link to={`/projetos/${p.id}`}>{numeroProjeto(p.numero)}</Link></td>
                     <td><Link to={`/projetos/${p.id}`}>{p.cliente}</Link>{p.obra && <span className="sub"> · {p.obra}</span>}</td>
-                    <td className="mono"><Link to={`/orcamentos/${p.orcamento_id}`}>{numeroOrcamento(p.orcamento_numero)}</Link></td>
-                    <td className="dir mono">{p.ambientes}</td>
-                    <td className="dir mono">{num(p.area_m2)} m²</td>
+                    <td className="num"><Link to={`/orcamentos/${p.orcamento_id}`}>{numeroOrcamento(p.orcamento_numero)}</Link></td>
+                    <td className="dir num">{p.ambientes}</td>
+                    <td className="dir num">{num(p.area_m2)} m²</td>
                     <td>{data(p.criado_em)}{p.autor && <span className="sub"> · {p.autor}</span>}</td>
                     <td><span className={`selo projeto-${p.status}`}>{STATUS_PROJETO[p.status]}</span></td>
                   </tr>

@@ -36,7 +36,7 @@ export function LinkGerado({ token, tipo, nome, aoFechar }: Props) {
         </p>
       </div>
       <div className="link-linha">
-        <input id="link-gerado" ref={campo} readOnly value={url} onFocus={(e) => e.target.select()} className="mono" />
+        <input id="link-gerado" ref={campo} readOnly value={url} onFocus={(e) => e.target.select()} className="num" />
         <button type="button" onClick={copiar}>{copiado ? "Copiado" : "Copiar"}</button>
         <a className="botao" href={`https://wa.me/?text=${encodeURIComponent(mensagem)}`} target="_blank" rel="noreferrer">
           WhatsApp
