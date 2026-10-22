@@ -18,6 +18,10 @@ import { Configuracoes } from "./pages/Configuracoes";
 import { Usuarios } from "./pages/Usuarios";
 import { Conta } from "./pages/Conta";
 import { Empresas } from "./pages/Empresas";
+import { Logistica } from "./pages/Logistica";
+import { EntregaForm } from "./pages/EntregaForm";
+import { EntregaDetalhe } from "./pages/EntregaDetalhe";
+import { Frota } from "./pages/Frota";
 import "./styles.css";
 
 function Protegido() {
@@ -57,6 +61,11 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             <Route path="orcamentos/:id/emitir" element={<DaFabrica permissao="projetos.emitir"><EmitirProjeto /></DaFabrica>} />
             <Route path="projetos" element={<DaFabrica><Projetos /></DaFabrica>} />
             <Route path="projetos/:id" element={<DaFabrica><ProjetoDetalhe /></DaFabrica>} />
+            <Route path="logistica" element={<DaFabrica><Logistica /></DaFabrica>} />
+            <Route path="logistica/nova" element={<DaFabrica permissao="logistica.editar"><EntregaForm /></DaFabrica>} />
+            <Route path="logistica/frota" element={<DaFabrica><Frota /></DaFabrica>} />
+            <Route path="logistica/:id" element={<DaFabrica><EntregaDetalhe /></DaFabrica>} />
+            <Route path="logistica/:id/editar" element={<DaFabrica permissao="logistica.editar"><EntregaForm /></DaFabrica>} />
             <Route path="sistemas" element={<DaFabrica><Sistemas /></DaFabrica>} />
             <Route path="configuracoes" element={<DaFabrica><Configuracoes /></DaFabrica>} />
             <Route path="usuarios" element={<DaFabrica permissao="usuarios.gerenciar"><Usuarios /></DaFabrica>} />

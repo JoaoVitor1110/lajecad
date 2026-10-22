@@ -13,7 +13,11 @@ ambientes, pagina as vigotas no sentido do menor vão, calcula os quantitativos 
 - **Orçamento rápido:** sem planta; o vendedor digita os cômodos (vão × largura) e o preço sai na hora, com a mesma
   paginação e tabela de produção
 - **Projetos (ordens de fabricação):** emitidos a partir do orçamento aprovado, inteiro ou por partes, com o saldo de m²
-  que falta emitir; situação de produção (emitido, em produção, produzido, cancelado)
+  que falta emitir; situação de produção (emitido, em produção, produzido, entregue, cancelado)
+- **Logística:** fila dos projetos sem entrega, agenda por dia e período, um ou vários projetos no mesmo caminhão,
+  veículo, motorista e ajudantes, endereço com busca de CEP, peso da carga calculado (vigotas, blocos, tela e escoras)
+  contra a capacidade do veículo, aviso de veículo ou motorista já escalado no mesmo período, romaneio com logo para
+  imprimir (conferência na carga e na obra, assinatura de recebimento) e baixa da entrega com quem recebeu
 - **Logo da fábrica** no cabeçalho da proposta e do projeto; impressão só do orçamento, só do projeto ou dos dois juntos
 - **Importação de DXF:** lê linhas, polilinhas, arcos e blocos; detecta a unidade (mm, cm ou m); encontra os ambientes
   fechados e o nome de cada um pelo texto da planta
@@ -27,7 +31,8 @@ ambientes, pagina as vigotas no sentido do menor vão, calcula os quantitativos 
 - **Cadastros:** sistemas de laje (tabela técnica e preços) e configurações da fábrica
 - **Tela inicial (gestão + técnico):** atalhos, vendido e orçado com comparação ao período anterior, conversão,
   ticket médio e preço por m²; gráfico orçado × vendido; propostas paradas com botão de WhatsApp; conversão por
-  vendedor; sistemas mais vendidos; vigotas a produzir dos aprovados; avisos técnicos e últimos projetos
+  vendedor; sistemas mais vendidos; vigotas a produzir dos aprovados; próximas entregas; avisos técnicos e últimos
+  projetos
 
 Os preços e parâmetros iniciais são **exemplos**. Cada fábrica ajusta os seus em *Sistemas & preços* e *Configurações*.
 
@@ -66,7 +71,7 @@ e toda consulta filtra pela fábrica do usuário logado. A fábrica vem da sess�
 | Papel | Pode |
 |---|---|
 | **Dono** | Tudo, inclusive emitir projetos e convidar e desativar usuários |
-| **Gerente** | Orçamentos, emissão de projetos, preços e configurações |
+| **Gerente** | Orçamentos, emissão de projetos, logística, preços e configurações |
 | **Vendedor** | Criar, enviar e mudar o status de orçamentos |
 | **Visualizador** | Só consultar |
 
@@ -157,6 +162,9 @@ revise o arquivo gerado em `app/migrations/versions` e faça o commit junto.
 - O bloqueio de login por senha errada vale por processo; com mais de uma instância do app, cada uma conta separado.
 - O cálculo é uma **pré-verificação** pela tabela da fábrica; o projeto final precisa de engenheiro responsável (ART).
 - Os arquivos DXF não são guardados; só a geometria lida fica no orçamento.
+- O peso da carga usa o kg/m da vigota e o kg do bloco de cada sistema, e o peso da tela e da escora das
+  configurações; são valores de exemplo que cada fábrica precisa conferir. Não há roteirização: cada entrega é uma
+  viagem.
 
 ## Próximas etapas sugeridas
 

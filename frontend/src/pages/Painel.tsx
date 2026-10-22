@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { GraficoColunas } from "../components/GraficoColunas";
 import { api } from "../lib/api";
-import { brl, brlCompacto, data, num, numeroOrcamento, pct, PLANO_ROTULO, STATUS_ROTULO } from "../lib/formato";
+import {
+  brl, brlCompacto, data, diaAgenda, num, numeroEntrega, numeroOrcamento, pct, PERIODO_ROTULO, peso, PLANO_ROTULO, STATUS_ENTREGA,
+  STATUS_ROTULO,
+} from "../lib/formato";
 import { useSessao } from "../lib/sessao";
 import type { DadosPainel } from "../lib/tipos";
 
@@ -100,17 +103,14 @@ export function Painel() {
             {d?.cota.limite != null && ` · restam ${d.cota.restantes} de ${d.cota.limite} no mês`}
           </span>
         </Link>
-        {pode("usuarios.gerenciar") ? (
-          <Link to="/usuarios" className="atalho">
-            <strong>Equipe</strong>
-            <span>Convidar vendedores e definir papéis</span>
-          </Link>
-        ) : (
-          <Link to="/sistemas" className="atalho">
-            <strong>Sistemas & preços</strong>
-            <span>Tabela técnica e preço de cada tipo de laje</span>
-          </Link>
-        )}
+        <Link to="/logistica" className="atalho">
+          <strong>Logística</strong>
+          <span>
+            {d
+              ? `${d.logistica.hoje} entrega${d.logistica.hoje === 1 ? "" : "s"} hoje · ${d.logistica.a_programar} a programar`
+              : "Entregas e romaneios"}
+          </span>
+        </Link>
       </nav>
 
       <div className="filtro-periodo">
@@ -273,6 +273,43 @@ export function Painel() {
               )}
             </section>
           </div>
+
+          {(d.logistica.proximas.length > 0 || d.logistica.a_programar > 0) && (
+            <section className="bloco">
+              <div className="filtros">
+                <div>
+                  <h2>Próximas entregas</h2>
+                  <p className="sub">
+                    {d.logistica.a_programar} projeto{d.logistica.a_programar === 1 ? "" : "s"} esperando entrega
+                    {d.logistica.atrasadas > 0 && ` · ${d.logistica.atrasadas} atrasada${d.logistica.atrasadas === 1 ? "" : "s"}`}
+                  </p>
+                </div>
+                <Link to="/logistica">Abrir logística</Link>
+              </div>
+              {d.logistica.proximas.length === 0 ? (
+                <p className="vazio-mini">Nenhuma entrega programada.</p>
+              ) : (
+                <div className="tabela-rolagem">
+                  <table className="tabela compacta">
+                    <thead><tr><th>Entrega</th><th>Quando</th><th>Cliente</th><th>Cidade</th><th>Veículo</th><th className="dir">Peso</th><th>Situação</th></tr></thead>
+                    <tbody>
+                      {d.logistica.proximas.map((e) => (
+                        <tr key={e.id}>
+                          <td className="mono"><Link to={`/logistica/${e.id}`}>{numeroEntrega(e.numero)}</Link></td>
+                          <td>{diaAgenda(e.data)} · {PERIODO_ROTULO[e.periodo]}</td>
+                          <td>{e.cliente || "—"}</td>
+                          <td>{e.cidade || "—"}</td>
+                          <td>{e.veiculo ?? "a definir"}{e.motorista && <span className="sub"> · {e.motorista}</span>}</td>
+                          <td className="dir mono">{peso(e.peso_kg)}</td>
+                          <td><span className={`selo entrega-${e.status}`}>{STATUS_ENTREGA[e.status]}</span></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
 
           <div className="painel-linha estreito-largo">
             <section className="bloco">

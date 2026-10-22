@@ -14,15 +14,18 @@ from ..db import get_db
 from ..models import Configuracao, Empresa, Orcamento, Projeto, Usuario, agora
 from ..paginacao import resumo_vigotas
 from .empresa import logo_url
+from .logistica import entrega_do_projeto
 
 router = APIRouter(prefix="/api/projetos", tags=["projetos"])
 
 Status = Literal["emitido", "em_producao", "produzido", "cancelado"]
-ATIVOS = ("emitido", "em_producao", "produzido")
+ATIVOS = ("emitido", "em_producao", "produzido", "entregue")
+# "entregue" só é marcado pela logística, ao dar baixa na entrega
 TRANSICOES = {
     "emitido": {"em_producao", "cancelado"},
     "em_producao": {"produzido", "emitido", "cancelado"},
-    "produzido": {"em_producao"},
+    "produzido": {"em_producao", "cancelado"},
+    "entregue": set(),
     "cancelado": set(),
 }
 QUANTITATIVOS = ("vigotas_un", "vigotas_ml", "blocos_un", "concreto_m3", "tela_paineis", "escoras_un")
@@ -95,7 +98,9 @@ def listar(status: Status | None = None, sessao: Sessao = Depends(sessao_empresa
 def detalhar(projeto_id: int, sessao: Sessao = Depends(sessao_empresa), db: Session = Depends(get_db)):
     p = _projeto(db, sessao, projeto_id)
     autor = db.get(Usuario, p.criado_por_id) if p.criado_por_id else None
-    return {**_resumo(p, autor.nome if autor else None), "dados": p.dados}
+    e = entrega_do_projeto(db, p.id)
+    entrega = {"id": e.id, "numero": e.numero, "status": e.status, "data": e.data.isoformat()} if e else None
+    return {**_resumo(p, autor.nome if autor else None), "dados": p.dados, "entrega": entrega}
 
 
 class Emissao(BaseModel):
@@ -171,6 +176,11 @@ class NovoStatus(BaseModel):
 def mudar_status(projeto_id: int, dados: NovoStatus, sessao: Sessao = Depends(emitir), db: Session = Depends(get_db)):
     p = _projeto(db, sessao, projeto_id)
     if dados.status != p.status:
+        if p.status == "entregue":
+            raise HTTPException(409, "Este projeto já foi entregue. Para mudar, desfaça a baixa na entrega.")
+        e = entrega_do_projeto(db, p.id)
+        if dados.status == "cancelado" and e is not None:
+            raise HTTPException(409, f"O projeto está na entrega E-{e.numero:04d}. Cancele ou altere a entrega antes.")
         if dados.status not in TRANSICOES[p.status]:
             raise HTTPException(409, "Essa mudança de situação não é permitida para este projeto.")
         p.status = dados.status

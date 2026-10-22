@@ -65,8 +65,9 @@ def hash_token_link(token: str) -> str:
 PAPEIS = ("dono", "gerente", "vendedor", "visualizador")
 
 PERMISSOES: dict[str, set[str]] = {
-    "dono": {"orcamentos.editar", "projetos.emitir", "precos.editar", "config.editar", "usuarios.gerenciar"},
-    "gerente": {"orcamentos.editar", "projetos.emitir", "precos.editar", "config.editar"},
+    "dono": {"orcamentos.editar", "projetos.emitir", "logistica.editar", "precos.editar", "config.editar",
+             "usuarios.gerenciar"},
+    "gerente": {"orcamentos.editar", "projetos.emitir", "logistica.editar", "precos.editar", "config.editar"},
     "vendedor": {"orcamentos.editar"},
     "visualizador": set(),
 }

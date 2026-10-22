@@ -27,6 +27,8 @@ export interface Sistema {
   vao_max_m: number;
   preco_vigota_m: number;
   preco_bloco_un: number;
+  peso_vigota_kg_m: number;
+  peso_bloco_kg: number;
   ativo: number;
 }
 
@@ -85,6 +87,8 @@ export interface Configuracao {
     esp_escoras_m: number;
     area_painel_tela_m2: number;
     transpasse_tela: number;
+    peso_tela_painel_kg: number;
+    peso_escora_kg: number;
   };
   precos: { concreto_m3: number; tela_painel: number; escora_un: number; frete_km: number };
   comercial: { margem_padrao: number; validade_dias: number; condicoes: string; observacoes: string };
@@ -150,7 +154,7 @@ export interface OrcamentoCompleto extends OrcamentoResumo {
   situacao: SituacaoOrcamento;
 }
 
-export type StatusProjeto = "emitido" | "em_producao" | "produzido" | "cancelado";
+export type StatusProjeto = "emitido" | "em_producao" | "produzido" | "entregue" | "cancelado";
 
 export interface ProjetoResumo {
   id: number;
@@ -177,6 +181,7 @@ export interface SituacaoOrcamento {
 }
 
 export interface ProjetoCompleto extends ProjetoResumo {
+  entrega?: { id: number; numero: number; status: StatusEntrega; data: string } | null;
   dados: {
     tipo: "rapido" | "planta";
     orcamento: { id: number; numero: number; cliente: string; obra: string; cidade: string; telefone: string };
@@ -262,6 +267,23 @@ export interface DadosPainel {
     saldo_m2: number;
   };
   cota: Cota;
+  logistica: {
+    hoje: number;
+    atrasadas: number;
+    a_programar: number;
+    proximas: {
+      id: number;
+      numero: number;
+      data: string;
+      periodo: Periodo;
+      status: StatusEntrega;
+      cliente: string;
+      cidade: string;
+      veiculo: string | null;
+      motorista: string | null;
+      peso_kg: number;
+    }[];
+  };
   avisos: { id: number; numero: number; cliente: string; avisos: string[]; total_avisos: number }[];
   recentes: {
     id: number;
@@ -276,4 +298,105 @@ export interface DadosPainel {
     vao_max_m: number | null;
     criado_em: string;
   }[];
+}
+
+export interface Veiculo {
+  id: number;
+  nome: string;
+  placa: string;
+  tipo: string;
+  capacidade_kg: number;
+  ativo: boolean;
+}
+
+export interface MembroEquipe {
+  id: number;
+  nome: string;
+  funcao: "motorista" | "ajudante";
+  telefone: string;
+  ativo: boolean;
+}
+
+export type StatusEntrega = "programada" | "em_rota" | "entregue" | "cancelada";
+export type Periodo = "manha" | "tarde" | "noite" | "sabado";
+
+export interface Endereco {
+  cep: string;
+  logradouro: string;
+  numero: string;
+  bairro: string;
+  cidade: string;
+  complemento: string;
+}
+
+export interface ItemCarga {
+  projeto_id: number;
+  projeto_numero: number;
+  categoria: "vigotas" | "blocos" | "tela" | "escoras";
+  descricao: string;
+  quantidade: number;
+  unidade: string;
+  peso_kg: number;
+}
+
+export interface Levar {
+  blocos: boolean;
+  tela: boolean;
+  escoras: boolean;
+}
+
+export interface EntregaResumo {
+  id: number;
+  numero: number;
+  status: StatusEntrega;
+  data: string;
+  periodo: Periodo;
+  veiculo_id: number | null;
+  motorista_id: number | null;
+  ajudantes: number[];
+  endereco: Endereco;
+  contato_nome: string;
+  contato_telefone: string;
+  levar: Levar;
+  peso_kg: number;
+  area_m2: number;
+  observacoes: string;
+  recebido_por: string;
+  cliente: string;
+  obra: string;
+  projetos: { id: number; numero: number; status: StatusProjeto; area_m2: number; orcamento_id: number }[];
+  veiculo: Veiculo | null;
+  motorista: MembroEquipe | null;
+  ajudantes_nomes: string[];
+  criado_em: string;
+  status_em: string;
+  entregue_em: string | null;
+}
+
+export interface EntregaCompleta extends EntregaResumo {
+  itens: ItemCarga[];
+  autor: string | null;
+  fabrica: Configuracao["fabrica"];
+  logo_url: string | null;
+}
+
+export interface ProjetoAProgramar {
+  id: number;
+  numero: number;
+  status: StatusProjeto;
+  area_m2: number;
+  peso_kg: number;
+  cliente: string;
+  obra: string;
+  cidade: string;
+  telefone: string;
+  orcamento_id: number;
+  criado_em: string;
+}
+
+export interface PreviaCarga {
+  itens: ItemCarga[];
+  peso_kg: number;
+  area_m2: number;
+  avisos: string[];
 }

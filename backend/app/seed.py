@@ -14,13 +14,17 @@ log = logging.getLogger("lajecad")
 
 SISTEMAS_EXEMPLO = [
     dict(nome="Treliçada H8 · EPS", altura_cm=12, enchimento="EPS", intereixo_m=0.42, comp_bloco_m=1.00,
-         consumo_concreto_m3m2=0.055, vao_max_m=4.0, preco_vigota_m=9.50, preco_bloco_un=6.00),
+         consumo_concreto_m3m2=0.055, vao_max_m=4.0, preco_vigota_m=9.50, preco_bloco_un=6.00,
+         peso_vigota_kg_m=9.5, peso_bloco_kg=0.25),
     dict(nome="Treliçada H12 · EPS", altura_cm=16, enchimento="EPS", intereixo_m=0.42, comp_bloco_m=1.00,
-         consumo_concreto_m3m2=0.065, vao_max_m=5.0, preco_vigota_m=11.50, preco_bloco_un=8.00),
+         consumo_concreto_m3m2=0.065, vao_max_m=5.0, preco_vigota_m=11.50, preco_bloco_un=8.00,
+         peso_vigota_kg_m=10.5, peso_bloco_kg=0.35),
     dict(nome="Treliçada H16 · EPS", altura_cm=20, enchimento="EPS", intereixo_m=0.42, comp_bloco_m=1.00,
-         consumo_concreto_m3m2=0.075, vao_max_m=6.0, preco_vigota_m=13.50, preco_bloco_un=10.00),
+         consumo_concreto_m3m2=0.075, vao_max_m=6.0, preco_vigota_m=13.50, preco_bloco_un=10.00,
+         peso_vigota_kg_m=11.5, peso_bloco_kg=0.45),
     dict(nome="Treliçada H8 · Cerâmica", altura_cm=12, enchimento="Cerâmica", intereixo_m=0.42, comp_bloco_m=0.20,
-         consumo_concreto_m3m2=0.050, vao_max_m=3.8, preco_vigota_m=9.50, preco_bloco_un=1.20),
+         consumo_concreto_m3m2=0.050, vao_max_m=3.8, preco_vigota_m=9.50, preco_bloco_un=1.20,
+         peso_vigota_kg_m=9.5, peso_bloco_kg=1.9),
 ]
 
 CONFIG_PADRAO = {
@@ -39,6 +43,8 @@ CONFIG_PADRAO = {
         "esp_escoras_m": 1.00,
         "area_painel_tela_m2": 6.0,  # painel 2,0 × 3,0 m
         "transpasse_tela": 0.10,
+        "peso_tela_painel_kg": 6.0,  # painel Q-61 de 2,0 × 3,0 m
+        "peso_escora_kg": 12.0,
     },
     "precos": {
         "concreto_m3": 520.00,

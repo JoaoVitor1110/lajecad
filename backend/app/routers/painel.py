@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, load_only
 
 from ..auth import Sessao, sessao_empresa
 from ..db import get_db
-from ..models import Orcamento, Projeto, Usuario
+from ..models import Entrega, EntregaProjeto, MembroEquipe, Orcamento, Projeto, Usuario, Veiculo
 from .projetos import ATIVOS, cota
 
 router = APIRouter(prefix="/api/painel", tags=["painel"])
@@ -122,19 +122,19 @@ def painel(dias: int = Query(90), sessao: Sessao = Depends(sessao_empresa), db: 
             sistemas[s["nome"]]["vigotas_ml"] += s.get("vigotas_ml", 0)
 
     # o que falta fabricar: ordens de fabricação emitidas ou em produção (independe do período)
-    projetos = db.query(Projeto).filter(Projeto.empresa_id == sessao.empresa_id).all()
-    abertos = [p for p in projetos if p.status in ("emitido", "em_producao")]
+    ofs = db.query(Projeto).filter(Projeto.empresa_id == sessao.empresa_id).all()
+    abertos = [p for p in ofs if p.status in ("emitido", "em_producao")]
     for p in abertos:
         nomes_sis = {s.get("id"): s.get("nome") for s in (p.dados or {}).get("sistemas", [])}
         for linha in (p.dados or {}).get("producao", []):
             nome = nomes_sis.get(linha["sistema_id"], f"Sistema {linha['sistema_id']}")
             producao[nome][linha["comprimento_m"]] += linha.get("quantidade", 0)
     area_emitida: dict = defaultdict(float)
-    for p in projetos:
+    for p in ofs:
         if p.status in ATIVOS:
             area_emitida[p.orcamento_id] += p.area_m2
     saldo_m2 = sum(max(0.0, o.area_m2 - area_emitida[o.id]) for o in todos if o.status == "aprovado")
-    projetos_periodo = [p for p in projetos if _utc(p.criado_em) >= inicio and p.status != "cancelado"]
+    projetos_periodo = [p for p in ofs if _utc(p.criado_em) >= inicio and p.status != "cancelado"]
 
     projetos = [o for o in criados if (o.resumo or {}).get("ambientes")]
     com_avisos = [o for o in criados if (o.resumo or {}).get("avisos")]
@@ -172,6 +172,7 @@ def painel(dias: int = Query(90), sessao: Sessao = Depends(sessao_empresa), db: 
         "avisos": [{"id": o.id, "numero": o.numero, "cliente": o.cliente, "avisos": o.resumo["avisos"][:3],
                     "total_avisos": len(o.resumo["avisos"])} for o in com_avisos[:6]],
         "cota": cota(db, sessao.empresa_id),
+        "logistica": _logistica(db, sessao.empresa_id, agora.date(), ofs),
         "recentes": [
             {"id": o.id, "numero": o.numero, "cliente": o.cliente, "obra": o.obra, "status": o.status,
              "area_m2": _r(o.area_m2), "total": _r(o.total), "ambientes": (o.resumo or {}).get("ambientes", 0),
@@ -179,4 +180,29 @@ def painel(dias: int = Query(90), sessao: Sessao = Depends(sessao_empresa), db: 
              "vao_max_m": (o.resumo or {}).get("vao_max_m"), "criado_em": o.criado_em.isoformat()}
             for o in todos[:6]
         ],
+    }
+
+
+def _logistica(db: Session, empresa_id: int, hoje, projetos: list) -> dict:
+    proximas = (db.query(Entrega).filter(Entrega.empresa_id == empresa_id, Entrega.status.in_(("programada", "em_rota")))
+                .order_by(Entrega.data, Entrega.numero).all())
+    em_entrega = {pid for (pid,) in db.query(EntregaProjeto.projeto_id).join(Entrega, Entrega.id == EntregaProjeto.entrega_id)
+                  .filter(Entrega.empresa_id == empresa_id, Entrega.status != "cancelada")}
+    veiculos = dict(db.query(Veiculo.id, Veiculo.nome).filter(Veiculo.empresa_id == empresa_id).all())
+    motoristas = dict(db.query(MembroEquipe.id, MembroEquipe.nome).filter(MembroEquipe.empresa_id == empresa_id).all())
+
+    def cliente(e: Entrega) -> str:
+        p = (db.query(Projeto).join(EntregaProjeto, EntregaProjeto.projeto_id == Projeto.id)
+             .filter(EntregaProjeto.entrega_id == e.id).first())
+        return ((p.dados or {}).get("orcamento") or {}).get("cliente", "") if p else ""
+
+    return {
+        "hoje": sum(1 for e in proximas if e.data == hoje),
+        "atrasadas": sum(1 for e in proximas if e.data < hoje),
+        "a_programar": sum(1 for p in projetos if p.status in ("emitido", "em_producao", "produzido")
+                           and p.id not in em_entrega),
+        "proximas": [{"id": e.id, "numero": e.numero, "data": e.data.isoformat(), "periodo": e.periodo,
+                      "status": e.status, "cliente": cliente(e), "cidade": (e.endereco or {}).get("cidade", ""),
+                      "veiculo": veiculos.get(e.veiculo_id), "motorista": motoristas.get(e.motorista_id),
+                      "peso_kg": e.peso_kg} for e in proximas[:6]],
     }

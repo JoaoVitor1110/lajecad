@@ -48,8 +48,47 @@ export const STATUS_PROJETO: Record<string, string> = {
   emitido: "Emitido",
   em_producao: "Em produção",
   produzido: "Produzido",
+  entregue: "Entregue",
   cancelado: "Cancelado",
 };
+
+export const numeroEntrega = (n: number) => `E-${String(n).padStart(4, "0")}`;
+
+export const STATUS_ENTREGA: Record<string, string> = {
+  programada: "Programada",
+  em_rota: "Em rota",
+  entregue: "Entregue",
+  cancelada: "Cancelada",
+};
+
+export const PERIODO_ROTULO: Record<string, string> = { manha: "Manhã", tarde: "Tarde", noite: "Noturna", sabado: "Sábado" };
+
+/** Peso em kg; acima de 1.000 kg mostra em toneladas. */
+export const peso = (kg: number) =>
+  kg >= 1000 ? `${(kg / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} t` : `${Math.round(kg).toLocaleString("pt-BR")} kg`;
+
+/** "Hoje", "Amanhã", ou dia da semana e data, para agrupar a agenda. */
+export function diaAgenda(iso: string): string {
+  const [a, m, d] = iso.split("-").map(Number);
+  const dia = new Date(a, m - 1, d);
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const dif = Math.round((dia.getTime() - hoje.getTime()) / 86400000);
+  if (dif === 0) return "Hoje";
+  if (dif === 1) return "Amanhã";
+  if (dif === -1) return "Ontem";
+  const texto = dia.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+export const dataCurta = (iso: string) => {
+  const [a, m, d] = iso.split("-");
+  return `${d}/${m}/${a}`;
+};
+
+export function enderecoEmLinha(e: { logradouro?: string; numero?: string; bairro?: string; cidade?: string }) {
+  return [e.logradouro && `${e.logradouro}${e.numero ? `, ${e.numero}` : ""}`, e.bairro, e.cidade].filter(Boolean).join(" · ");
+}
 
 export const dataHora = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "Nunca";

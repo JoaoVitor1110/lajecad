@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import (JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String,
+from datetime import date
+
+from sqlalchemy import (JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String,
                         UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -77,6 +79,8 @@ class SistemaLaje(Base):
     vao_max_m: Mapped[float] = mapped_column(Float)  # vão máximo pela tabela da fábrica
     preco_vigota_m: Mapped[float] = mapped_column(Float)
     preco_bloco_un: Mapped[float] = mapped_column(Float)
+    peso_vigota_kg_m: Mapped[float] = mapped_column(Float, default=10.0)  # para o peso da carga
+    peso_bloco_kg: Mapped[float] = mapped_column(Float, default=0.3)
     ativo: Mapped[int] = mapped_column(Integer, default=1)
 
 
@@ -136,10 +140,79 @@ class Projeto(Base):
         ForeignKey("orcamentos.id", name="fk_projetos_orcamento", ondelete="CASCADE"), index=True)
     criado_por_id: Mapped[int | None] = mapped_column(
         ForeignKey("usuarios.id", name="fk_projetos_usuario", ondelete="SET NULL"))
-    status: Mapped[str] = mapped_column(String(20), default="emitido")  # emitido, em_producao, produzido, cancelado
+    # emitido, em_producao, produzido, entregue (pela logística), cancelado
+    status: Mapped[str] = mapped_column(String(20), default="emitido")
     area_m2: Mapped[float] = mapped_column(Float, default=0)
     paineis: Mapped[list] = mapped_column(JSON, default=list)  # ids dos ambientes do orçamento que entram aqui
     dados: Mapped[dict] = mapped_column(JSON, default=dict)  # ambientes paginados, produção e dados da fábrica
     observacoes: Mapped[str] = mapped_column(String(2000), default="")
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
     status_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class Veiculo(Base):
+    __tablename__ = "veiculos"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id", name="fk_veiculos_empresa"), index=True)
+    nome: Mapped[str] = mapped_column(String(120))  # ex.: VW 24.250 (Munck)
+    placa: Mapped[str] = mapped_column(String(10), default="")
+    tipo: Mapped[str] = mapped_column(String(40), default="")  # Munck, Truck, VUC...
+    capacidade_kg: Mapped[float] = mapped_column(Float, default=0)
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class MembroEquipe(Base):
+    """Motorista ou ajudante de entrega. Não precisa ter login no sistema."""
+
+    __tablename__ = "equipe_entrega"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id", name="fk_equipe_empresa"), index=True)
+    nome: Mapped[str] = mapped_column(String(120))
+    funcao: Mapped[str] = mapped_column(String(20), default="motorista")  # motorista, ajudante
+    telefone: Mapped[str] = mapped_column(String(40), default="")
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Entrega(Base):
+    """Uma viagem até a obra levando um ou mais projetos (OF). Impressa como romaneio."""
+
+    __tablename__ = "entregas"
+    __table_args__ = (
+        UniqueConstraint("empresa_id", "numero", name="uq_entregas_empresa_numero"),
+        Index("ix_entregas_empresa_data", "empresa_id", "data"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id", name="fk_entregas_empresa"), index=True)
+    numero: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(20), default="programada")  # programada, em_rota, entregue, cancelada
+    data: Mapped[date] = mapped_column(Date)
+    periodo: Mapped[str] = mapped_column(String(20), default="manha")  # manha, tarde, noite, sabado
+    veiculo_id: Mapped[int | None] = mapped_column(ForeignKey("veiculos.id", name="fk_entregas_veiculo"))
+    motorista_id: Mapped[int | None] = mapped_column(ForeignKey("equipe_entrega.id", name="fk_entregas_motorista"))
+    ajudantes: Mapped[list] = mapped_column(JSON, default=list)  # ids de MembroEquipe
+    endereco: Mapped[dict] = mapped_column(JSON, default=dict)  # cep, logradouro, numero, bairro, cidade, complemento
+    contato_nome: Mapped[str] = mapped_column(String(160), default="")
+    contato_telefone: Mapped[str] = mapped_column(String(40), default="")
+    levar: Mapped[dict] = mapped_column(JSON, default=dict)  # blocos, tela, escoras: vão junto?
+    itens: Mapped[list] = mapped_column(JSON, default=list)  # o que sobe no caminhão, com peso
+    peso_kg: Mapped[float] = mapped_column(Float, default=0)
+    area_m2: Mapped[float] = mapped_column(Float, default=0)
+    observacoes: Mapped[str] = mapped_column(String(2000), default="")
+    recebido_por: Mapped[str] = mapped_column(String(160), default="")
+    criado_por_id: Mapped[int | None] = mapped_column(
+        ForeignKey("usuarios.id", name="fk_entregas_usuario", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    status_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    entregue_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class EntregaProjeto(Base):
+    __tablename__ = "entregas_projetos"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entrega_id: Mapped[int] = mapped_column(
+        ForeignKey("entregas.id", name="fk_entregas_projetos_entrega", ondelete="CASCADE"), index=True)
+    projeto_id: Mapped[int] = mapped_column(ForeignKey("projetos.id", name="fk_entregas_projetos_projeto"), index=True)

@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ProjetoDocumento } from "../components/ProjetoDocumento";
 import { api } from "../lib/api";
-import { data, num, numeroOrcamento, numeroProjeto, PLANO_ROTULO, STATUS_PROJETO } from "../lib/formato";
+import { data, dataCurta, num, numeroEntrega, numeroOrcamento, numeroProjeto, PLANO_ROTULO, STATUS_ENTREGA, STATUS_PROJETO } from "../lib/formato";
 import { useSessao } from "../lib/sessao";
 import type { Cota, ProjetoCompleto, ProjetoResumo, StatusProjeto } from "../lib/tipos";
 
-const FILTROS: (StatusProjeto | "abertos" | "todos")[] = ["abertos", "emitido", "em_producao", "produzido", "cancelado", "todos"];
+const FILTROS: (StatusProjeto | "abertos" | "todos")[] = ["abertos", "emitido", "em_producao", "produzido", "entregue", "cancelado", "todos"];
 const ROTULO_FILTRO: Record<string, string> = { abertos: "Em aberto", todos: "Todos", ...STATUS_PROJETO };
 
 /** Lista de projetos (ordens de fabricação) da fábrica. */
@@ -82,7 +82,8 @@ const ACOES: Record<StatusProjeto, { para: StatusProjeto; rotulo: string; perigo
     { para: "emitido", rotulo: "Voltar para emitido" },
     { para: "cancelado", rotulo: "Cancelar projeto", perigo: true },
   ],
-  produzido: [{ para: "em_producao", rotulo: "Reabrir produção" }],
+  produzido: [{ para: "em_producao", rotulo: "Reabrir produção" }, { para: "cancelado", rotulo: "Cancelar projeto", perigo: true }],
+  entregue: [],
   cancelado: [],
 };
 
@@ -122,7 +123,17 @@ export function ProjetoDetalhe() {
         </div>
         <div className="acoes">
           <span className={`selo projeto-${p.status}`}>{STATUS_PROJETO[p.status]}</span>
-          {pode("projetos.emitir") && ACOES[p.status].map((a) => (
+          {p.entrega ? (
+            <Link to={`/logistica/${p.entrega.id}`} className="botao">
+              Entrega {numeroEntrega(p.entrega.numero)} · {STATUS_ENTREGA[p.entrega.status]} · {dataCurta(p.entrega.data)}
+            </Link>
+          ) : (
+            pode("logistica.editar") && p.status !== "cancelado" && (
+              <Link to={`/logistica/nova?projetos=${p.id}`} className="botao">Programar entrega</Link>
+            )
+          )}
+          {/* projeto que já está numa entrega só é cancelado depois de tirar da entrega */}
+          {pode("projetos.emitir") && ACOES[p.status].filter((a) => !(p.entrega && a.para === "cancelado")).map((a) => (
             <button key={a.para} className={a.perigo ? "perigo" : ""} onClick={() => mudar(a.para)}>{a.rotulo}</button>
           ))}
           <button className="primario" onClick={() => window.print()}>Imprimir projeto</button>

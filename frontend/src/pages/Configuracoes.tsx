@@ -24,6 +24,8 @@ const ROTULOS: Record<Secao, { titulo: string; campos: Record<string, string> }>
       esp_escoras_m: "Espaço entre escoras (m)",
       area_painel_tela_m2: "Área do painel de tela (m²)",
       transpasse_tela: "Transpasse da tela (fração)",
+      peso_tela_painel_kg: "Peso do painel de tela (kg)",
+      peso_escora_kg: "Peso de cada escora (kg)",
     },
   },
   comercial: {

@@ -15,11 +15,13 @@ const CAMPOS: Campo[] = [
   { chave: "vao_max_m", rotulo: "Vão máx. (m)", tipo: "numero", passo: "0.1" },
   { chave: "preco_vigota_m", rotulo: "Vigota (R$/m)", tipo: "numero", passo: "0.01" },
   { chave: "preco_bloco_un", rotulo: "Bloco (R$/un)", tipo: "numero", passo: "0.01" },
+  { chave: "peso_vigota_kg_m", rotulo: "Vigota (kg/m)", tipo: "numero", passo: "0.1" },
+  { chave: "peso_bloco_kg", rotulo: "Bloco (kg/un)", tipo: "numero", passo: "0.01" },
 ];
 
 const NOVO: Omit<Sistema, "id"> = {
   nome: "Novo sistema", altura_cm: 16, enchimento: "EPS", intereixo_m: 0.42, comp_bloco_m: 1, consumo_concreto_m3m2: 0.065,
-  vao_max_m: 5, preco_vigota_m: 0, preco_bloco_un: 0, ativo: 1,
+  vao_max_m: 5, preco_vigota_m: 0, preco_bloco_un: 0, peso_vigota_kg_m: 10.5, peso_bloco_kg: 0.35, ativo: 1,
 };
 
 export function Sistemas() {

@@ -272,6 +272,48 @@ label.botao { flex-direction: row; color: var(--texto); font-size: 14px; }
 .selo.projeto-em_producao { color: var(--alerta-texto); background: var(--alerta-fundo); border-color: currentColor; }
 .selo.projeto-produzido { color: var(--sucesso); border-color: currentColor; }
 .selo.projeto-cancelado { color: var(--texto-2); text-decoration: line-through; }
+.selo.projeto-entregue, .selo.entrega-entregue { color: var(--sucesso); background: color-mix(in srgb, var(--sucesso) 12%, transparent); border-color: currentColor; }
+.selo.entrega-programada { color: var(--acento); border-color: currentColor; }
+.selo.entrega-em_rota { color: var(--alerta-texto); background: var(--alerta-fundo); border-color: currentColor; }
+.selo.entrega-cancelada { color: var(--texto-2); text-decoration: line-through; }
+
+/* Logística */
+.agenda { display: flex; flex-direction: column; gap: 14px; }
+.agenda h2 .sub { font-weight: 400; font-size: 13px; }
+.agenda h2.atrasado { color: var(--perigo); }
+.lista-entregas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lista-entregas li + li { border-top: 1px solid var(--linha); }
+.entrega-linha { display: grid; grid-template-columns: 70px minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1.3fr) 80px 110px; gap: 12px; align-items: center; padding: 10px 4px; color: var(--texto); }
+.entrega-linha:hover { background: var(--superficie-2); text-decoration: none; }
+.entrega-num { color: var(--acento); }
+.entrega-principal, .entrega-meta { display: flex; flex-direction: column; min-width: 0; }
+.entrega-principal .sub, .entrega-meta .sub { font-size: 12px; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entrega-peso { text-align: right; }
+.entrega-peso.acima { color: var(--perigo); font-weight: 600; }
+.entrega-linha .selo { justify-self: start; }
+.coluna-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.carga { position: sticky; top: 16px; }
+.capacidade { display: flex; flex-direction: column; gap: 4px; }
+.capacidade-trilho { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--serie-1) 18%, transparent); overflow: hidden; }
+.capacidade-trilho span { display: block; height: 100%; background: var(--serie-1); border-radius: 4px; }
+.capacidade-trilho span.acima { background: var(--perigo); }
+.largo-botao { justify-content: center; margin-top: 8px; }
+.ajudantes { border: 1px solid var(--linha); border-radius: var(--raio); padding: 8px 12px 10px; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.ajudantes legend { font-size: 13px; color: var(--texto-2); padding: 0 4px; }
+.grade-cep { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 12px; }
+.grade-cep label { max-width: 180px; }
+.grade-endereco { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.largo-2 { grid-column: span 2; }
+.largo-3 { grid-column: 1 / -1; }
+.baixa { display: flex; flex-direction: column; gap: 10px; max-width: 560px; border-color: var(--sucesso); }
+.baixa p { margin: 0; }
+.form-linha { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: end; margin-bottom: 14px; }
+.romaneio-linha { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.romaneio-linha p { margin: 2px 0; }
+.tabela tr.grupo td { background: var(--superficie-2); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--texto-2); padding: 5px 8px; }
+.proposta .tabela tr.grupo td { background: #f3f4f1; color: #5b6661; }
+.recebimento p { margin: 0 0 8px; }
+.assinaturas span { font-size: 13px; color: #1b2320; display: flex; align-items: flex-end; justify-content: center; }
 .lista-ambientes li.emitido { opacity: 0.6; }
 .centro, .tabela .centro { text-align: center; }
 .caixa-marcar { display: inline-block; width: 14px; height: 14px; border: 1.5px solid #5b6661; border-radius: 2px; }
@@ -283,7 +325,6 @@ label.botao { flex-direction: row; color: var(--texto); font-size: 14px; }
 .assinaturas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 18px; font-size: 12px; color: #5b6661; text-align: center; }
 .assinaturas span { display: block; height: 40px; border-bottom: 1px solid #1b2320; margin-bottom: 4px; }
 .quebra-pagina { margin-top: 24px; }
-.cota-linha { margin: 12px 0 0; font-size: 12px; }
 .tabela-comodos td:first-child input { min-width: 140px; }
 .tabela-comodos input.mono { width: 90px; min-width: 70px; }
 .tabela-comodos select { min-width: 170px; }
@@ -310,6 +351,7 @@ label.botao { flex-direction: row; color: var(--texto); font-size: 14px; }
 .painel-linha.estreito-largo { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 .painel-linha.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .painel-linha .bloco > .sub { margin: -8px 0 12px; font-size: 13px; }
+.painel-linha .bloco > .cota-linha, .cota-linha { margin: 14px 0 0; font-size: 12px; }
 .vazio-mini { color: var(--texto-2); margin: 8px 0 0; font-size: 13px; }
 .lista-painel { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .lista-painel li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--linha); }
@@ -391,6 +433,10 @@ label.botao { flex-direction: row; color: var(--texto); font-size: 14px; }
 @media screen and (max-width: 1100px) {
   .grade-planta, .grade-orcamento, .grade-projeto { grid-template-columns: minmax(0, 1fr); }
   .form-convite, .form-empresa { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .entrega-linha { grid-template-columns: 70px minmax(0, 2fr) minmax(0, 1.3fr) 80px 110px; }
+  .entrega-linha .entrega-equipe { display: none; }
+  .form-linha { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .carga { position: static; }
   .atalhos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .painel-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .painel-kpis .destaque { grid-column: 1 / -1; }
@@ -408,6 +454,16 @@ label.botao { flex-direction: row; color: var(--texto); font-size: 14px; }
   .conta-link { padding: 4px 8px; }
   .conta-link span { display: none; }
   .form-convite, .form-empresa { grid-template-columns: minmax(0, 1fr); }
+  /* no celular a linha vira um cartão: número e situação, cliente, quando/veículo e peso */
+  .entrega-linha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "num selo" "principal principal" "quando peso"; gap: 4px 12px; }
+  .entrega-linha .entrega-num { grid-area: num; }
+  .entrega-linha .selo { grid-area: selo; justify-self: end; }
+  .entrega-linha .entrega-principal { grid-area: principal; }
+  .entrega-linha .entrega-quando { grid-area: quando; flex-direction: row; gap: 6px; align-items: baseline; }
+  .entrega-linha .entrega-peso { grid-area: peso; }
+  .entrega-linha .entrega-equipe { display: none; }
+  .grade-endereco, .romaneio-linha, .form-linha { grid-template-columns: minmax(0, 1fr); }
+  .largo-2 { grid-column: auto; }
   .painel-linha.tres { grid-template-columns: minmax(0, 1fr); }
   .conteudo { padding: 20px 16px 40px; }
   .grade-2, .grade-3, .proposta-cliente, .proposta-duas { grid-template-columns: minmax(0, 1fr); }

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from ..auth import Sessao, exigir, sessao_empresa
 from ..db import get_db
 from ..models import Configuracao, Empresa, SistemaLaje
+from ..seed import CONFIG_PADRAO
 from .empresa import logo_url
 
 router = APIRouter(prefix="/api", tags=["cadastros"])
@@ -20,6 +21,8 @@ class SistemaEntrada(BaseModel):
     vao_max_m: float
     preco_vigota_m: float
     preco_bloco_un: float
+    peso_vigota_kg_m: float = 10.5
+    peso_bloco_kg: float = 0.35
     ativo: int = 1
 
 
@@ -79,8 +82,10 @@ def ler_configuracao(sessao: Sessao = Depends(sessao_empresa), db: Session = Dep
 
 
 def _com_logo(db: Session, sessao: Sessao, dados: dict) -> dict:
+    # campos novos (de versões mais recentes) aparecem com o valor padrão em configurações antigas
+    completos = {secao: {**padrao, **dados.get(secao, {})} for secao, padrao in CONFIG_PADRAO.items()}
     # o logo fica na empresa; a configuração devolve só o endereço dele
-    return {**dados, "logo_url": logo_url(db.get(Empresa, sessao.empresa_id))}
+    return {**dados, **completos, "logo_url": logo_url(db.get(Empresa, sessao.empresa_id))}
 
 
 @router.put("/configuracao")
