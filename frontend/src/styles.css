@@ -103,7 +103,15 @@ label.check input { width: auto; }
 .lateral nav a:hover { background: rgba(255, 255, 255, 0.06); text-decoration: none; }
 .lateral nav a.ativo { background: rgba(255, 255, 255, 0.1); color: #fff; }
 .sair { background: transparent; color: var(--lateral-texto); border-color: rgba(255, 255, 255, 0.15); justify-content: center; }
-.lateral-empresa { margin: -14px 0 0; padding: 0 8px; font-size: 12px; color: var(--lateral-texto); opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lateral-topo { display: flex; flex-direction: column; gap: 10px; }
+.lateral-menu { display: flex; flex-direction: column; gap: 24px; flex: 1; min-height: 0; }
+.menu-botao, .menu-fundo { display: none; }
+.menu-botao { flex-direction: column; justify-content: center; gap: 5px; width: 40px; height: 40px; padding: 0 10px; background: transparent; border-color: rgba(255, 255, 255, 0.15); }
+.menu-botao span { display: block; height: 2px; width: 100%; background: #fff; border-radius: 1px; transition: transform 0.18s, opacity 0.18s; }
+.lateral.aberto .menu-botao span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.lateral.aberto .menu-botao span:nth-child(2) { opacity: 0; }
+.lateral.aberto .menu-botao span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+.lateral-empresa { margin: 0; padding: 0 8px; font-size: 12px; color: var(--lateral-texto); opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lateral-usuario { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
 .conta-link { display: flex; flex-direction: column; padding: 8px 12px; border-radius: var(--raio); color: var(--lateral-texto); line-height: 1.3; }
 .conta-link strong { color: #fff; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -445,14 +453,23 @@ label.botao { flex-direction: row; color: var(--texto); font-size: 14px; }
   .indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media screen and (max-width: 760px) {
-  .app { grid-template-columns: 1fr; }
-  .lateral { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px 16px; gap: 12px; }
-  .lateral nav { flex-direction: row; flex-wrap: wrap; }
-  .lateral-empresa { margin: 0; flex-basis: 100%; order: 1; padding: 0; }
-  .lateral nav { order: 2; }
-  .lateral-usuario { margin: 0 0 0 auto; flex-direction: row; align-items: center; order: 0; }
-  .conta-link { padding: 4px 8px; }
-  .conta-link span { display: none; }
+  .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  /* no celular a lateral vira uma barra no topo e o menu abre pelo botão hambúrguer */
+  .lateral { position: sticky; top: 0; z-index: 30; height: auto; padding: 10px 16px; gap: 0; }
+  .lateral-topo { flex-direction: row; align-items: center; gap: 12px; }
+  .lateral-empresa { flex: 1; min-width: 0; padding: 0; text-align: right; }
+  .menu-botao { display: flex; flex-shrink: 0; }
+  .lateral-menu { display: none; }
+  .lateral.aberto .lateral-menu {
+    display: flex; position: absolute; top: 100%; left: 0; right: 0; gap: 16px; padding: 8px 12px 16px;
+    background: var(--lateral); border-top: 1px solid rgba(255, 255, 255, 0.08); max-height: calc(100vh - 60px); overflow-y: auto;
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.25);
+  }
+  .lateral nav a { padding: 12px; }
+  .lateral-usuario { margin: 0; flex-direction: row; align-items: center; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 12px; }
+  .lateral-usuario .conta-link { flex: 1; min-width: 0; }
+  .menu-fundo { display: block; position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.4); }
+  body.menu-aberto { overflow: hidden; }
   .form-convite, .form-empresa { grid-template-columns: minmax(0, 1fr); }
   /* no celular a linha vira um cartão: número e situação, cliente, quando/veículo e peso */
   .entrega-linha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "num selo" "principal principal" "quando peso"; gap: 4px 12px; }
