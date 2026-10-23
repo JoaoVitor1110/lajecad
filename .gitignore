@@ -7,3 +7,4 @@ __pycache__/
 *.tsbuildinfo
 test-results/
 playwright-report/
+tools/dwg2dxf/target/

@@ -1,4 +1,4 @@
 # Arquivos de teste
 
-- `libredwg_sample_2000.dwg`: desenho de exemplo que acompanha o LibreDWG 0.13.3 (`test/test-data/sample_2000.dwg`),
-  licença GPLv3, usado só para testar a conversão de DWG.
+- `casa_exemplo.dwg`: a planta de exemplo `app/samples/casa_exemplo.dxf` gravada em DWG (formato AutoCAD 2010) pelo
+  acadrust. Conferida também com outro leitor (o `dwg2dxf` do LibreDWG): os mesmos cinco ambientes e áreas.

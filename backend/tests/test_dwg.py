@@ -1,4 +1,4 @@
-"""Plantas em DWG: convertidas para DXF pelo dwg2dxf (LibreDWG) antes da leitura."""
+"""Plantas em DWG: convertidas para DXF pelo lajecad-dwg2dxf (acadrust) antes da leitura."""
 
 import asyncio
 from pathlib import Path
@@ -10,8 +10,8 @@ from app import dwg
 from app.dxf_import import ErroDXF, importar_dxf
 from app.routers import projeto
 
-AMOSTRA = Path(__file__).parent / "fixtures" / "libredwg_sample_2000.dwg"
-sem_conversor = pytest.mark.skipif(not dwg.disponivel(), reason="dwg2dxf (LibreDWG) não instalado nesta máquina")
+AMOSTRA = Path(__file__).parent / "fixtures" / "casa_exemplo.dwg"
+sem_conversor = pytest.mark.skipif(not dwg.disponivel(), reason="lajecad-dwg2dxf não instalado (cargo install --path tools/dwg2dxf)")
 
 
 @pytest.fixture
@@ -27,7 +27,10 @@ def _enviar(c, h, nome, conteudo):
 def test_planta_em_dwg_e_lida(c, dono):
     r = _enviar(c, dono, "planta.dwg", AMOSTRA.read_bytes())
     assert r.status_code == 200, r.text
-    assert len(r.json()["linhas"]) > 50
+    # a mesma casa do DXF de exemplo, agora vinda de um DWG
+    areas = {a["nome"]: a["area_m2"] for a in r.json()["ambientes"]}
+    assert set(areas) == {"SALA", "BANHEIRO", "COZINHA", "QUARTO 1", "QUARTO 2"}
+    assert areas["SALA"] == pytest.approx(4.85 * 5.85, abs=0.01)
 
 
 @sem_conversor

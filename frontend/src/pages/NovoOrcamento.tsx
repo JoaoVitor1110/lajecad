@@ -253,7 +253,7 @@ function EtapaProjeto({ planta, ocupado, aoEnviar, aoUsarExemplo }: {
               }}
             />
             <strong>{ocupado ? "Lendo o projeto…" : "Arraste a planta aqui (DWG ou DXF)"}</strong>
-            <span>ou clique para escolher. DWG do AutoCAD 2000 em diante, ou DXF.</span>
+            <span>ou clique para escolher. DWG (AutoCAD R14 ao 2018) ou DXF.</span>
           </label>
           <div className="linha-opcoes">
             <label className="inline">

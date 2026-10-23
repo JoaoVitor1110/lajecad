@@ -1,0 +1,17 @@
+# Conversor de DWG para DXF usado pelo backend (app/dwg.py). O leitor de DWG é o acadrust (MPL-2.0, Rust puro),
+# o mesmo que o cadcraft usa para abrir DWG.
+[package]
+name = "lajecad-dwg2dxf"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+acadrust = { version = "=0.6.6", default-features = false }
+
+# sem otimização: compila em ~45 s com ~1,3 GB de pico (com -O3 eram 2,5 min e 1,6 GB) e a conversão de uma
+# planta real continua em ~0,2 s
+[profile.release]
+opt-level = 0
+codegen-units = 16
+strip = true
