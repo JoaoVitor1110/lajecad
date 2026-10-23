@@ -24,6 +24,7 @@ logística de entrega e painel de gestão. Várias fábricas no mesmo sistema. D
 
 ```sh
 cd backend && .venv/bin/python -m pytest                 # testes do backend (SQLite temporário)
+# os testes de DWG só rodam com o dwg2dxf (LibreDWG) no PATH; sem ele são pulados
 cd frontend && npx tsc --noEmit -p . && npm run build    # tipos e build das telas
 cd frontend && npm run test:e2e                          # regressão das telas no navegador
 ```

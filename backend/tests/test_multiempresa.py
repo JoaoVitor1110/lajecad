@@ -226,7 +226,7 @@ def test_fluxo_de_orcamento_completo(c, nova_fabrica):
     with open(SAMPLES_DIR / "casa_exemplo.dxf", "rb") as f:
         up = c.post("/api/projeto/importar", files={"arquivo": ("casa.dxf", f)}, headers=h)
     assert up.status_code == 200 and len(up.json()["ambientes"]) == 5
-    assert c.post("/api/projeto/importar", files={"arquivo": ("casa.dwg", b"x")}, headers=h).status_code == 415
+    assert c.post("/api/projeto/importar", files={"arquivo": ("casa.pdf", b"x")}, headers=h).status_code == 415
 
     o = c.post("/api/orcamentos", json={"cliente": "João", "total": 1000, "area_m2": 98}, headers=h).json()
     assert c.patch(f"/api/orcamentos/{o['id']}/status", json={"status": "aprovado"}, headers=h).json()["status"] == "aprovado"

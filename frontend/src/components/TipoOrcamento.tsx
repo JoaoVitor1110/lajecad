@@ -6,7 +6,7 @@ export function TipoOrcamento() {
   return (
     <nav className="abas" aria-label="Tipo de orçamento">
       <NavLink to="/orcamentos/rapido" className={classe}>Pelas medidas</NavLink>
-      <NavLink to="/orcamentos/novo" className={classe}>Pela planta (DXF)</NavLink>
+      <NavLink to="/orcamentos/novo" className={classe}>Pela planta (DWG/DXF)</NavLink>
     </nav>
   );
 }

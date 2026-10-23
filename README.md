@@ -19,8 +19,10 @@ ambientes, pagina as vigotas no sentido do menor vão, calcula os quantitativos 
   contra a capacidade do veículo, aviso de veículo ou motorista já escalado no mesmo período, romaneio com logo para
   imprimir (conferência na carga e na obra, assinatura de recebimento) e baixa da entrega com quem recebeu
 - **Logo da fábrica** no cabeçalho da proposta e do projeto; impressão só do orçamento, só do projeto ou dos dois juntos
-- **Importação de DXF:** lê linhas, polilinhas, arcos e blocos; detecta a unidade (mm, cm ou m); encontra os ambientes
-  fechados e o nome de cada um pelo texto da planta
+- **Importação de DWG e DXF:** o DWG (AutoCAD 2000 a 2018) é convertido no servidor pelo `dwg2dxf` do LibreDWG;
+  lê linhas, polilinhas, arcos e blocos; detecta a unidade (mm, cm ou m, ignorando o cabeçalho em polegadas que vem
+  de modelo); encontra os ambientes fechados e o nome de cada um pelo texto da planta; ignora a geometria de camadas
+  de cota, texto, móveis, telhas, piso e carimbo; ambiente com móvel ou louça desenhado dentro mantém a área inteira
 - **Seleção das lajes** clicando na planta, com sistema e direção das vigotas por ambiente
 - **Paginação automática:** vigotas no menor vão, intereixo do sistema, apoio nas bordas, comprimento arredondado para
   produção; funciona em ambientes em L
@@ -168,8 +170,12 @@ revise o arquivo gerado em `app/migrations/versions` e faça o commit junto.
 
 ## Limites conhecidos do MVP
 
-- **DWG** ainda não é lido diretamente: peça o DXF ao arquiteto ou use *Salvar como › DXF* no AutoCAD.
-  Próximo passo: converter DWG no servidor (ODA File Converter ou `cadcraft-cli convert`).
+- **DWG:** a leitura é do LibreDWG, que cobre bem do AutoCAD 2000 ao 2018; arquivos muito antigos ou de versões
+  novas podem falhar, e aí a tela pede o DXF. O LibreDWG é GPLv3 e roda como programa separado (o código do LajeCAD
+  não muda de licença); se um dia a imagem Docker for entregue a terceiros, ela precisa ir com o código-fonte dele.
+- Numa folha com várias plantas, cortes e fachadas, as faces sem nome (cobertura, cortes, carimbo) também aparecem
+  como ambientes, no fim da lista; o usuário escolhe as lajes clicando na planta.
+- Ambiente com um lado aberto (garagem, varanda sem parede) não vira face fechada: feche com uma linha no desenho.
 - Paredes com **portas abertas** no desenho podem juntar dois ambientes. Fechar o vão com uma linha resolve.
 - Convites e links de senha são copiados e enviados à mão; ainda não há envio automático por e-mail.
 - O bloqueio de login por senha errada vale por processo; com mais de uma instância do app, cada uma conta separado.
@@ -181,8 +187,7 @@ revise o arquivo gerado em `app/migrations/versions` e faça o commit junto.
 
 ## Próximas etapas sugeridas
 
-1. Conversão de DWG no servidor
-2. Envio de convites e recuperação de senha por e-mail (SMTP)
-3. Edição de orçamento salvo e revisões
-4. Exportar a paginação em DXF para a fábrica abrir no AutoCAD
-5. Envio da proposta por WhatsApp e e-mail
+1. Envio de convites e recuperação de senha por e-mail (SMTP)
+2. Edição de orçamento salvo e revisões
+3. Exportar a paginação em DXF para a fábrica abrir no AutoCAD
+4. Envio da proposta por WhatsApp e e-mail

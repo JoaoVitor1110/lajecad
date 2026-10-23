@@ -5,6 +5,8 @@ export interface Ambiente {
   nome: string;
   area_m2: number;
   pontos: Ponto[];
+  /** false quando o nome é só "Ambiente N" (nenhum texto dentro); ausente em orçamentos antigos */
+  com_nome?: boolean;
 }
 
 export interface Planta {

@@ -4,10 +4,12 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from ..auth import Sessao, sessao_empresa
 from ..config import MAX_UPLOAD_MB, SAMPLES_DIR
 from ..db import get_db
+from ..dwg import MENSAGEM_DXF, ErroDWG, disponivel as dwg_disponivel, dwg_para_dxf
 from ..dxf_import import ErroDXF, importar_dxf
 from ..models import Configuracao, SistemaLaje
 from ..paginacao import paginar_painel, resumo_vigotas
@@ -17,20 +19,25 @@ router = APIRouter(prefix="/api/projeto", tags=["projeto"], dependencies=[Depend
 EXEMPLO = SAMPLES_DIR / "casa_exemplo.dxf"
 
 
+def _ler_planta(conteudo: bytes, dwg: bool, unidade: str | None) -> dict:
+    return importar_dxf(dwg_para_dxf(conteudo) if dwg else conteudo, unidade)
+
+
 @router.post("/importar")
 async def importar(arquivo: UploadFile = File(...), unidade: str = Form("auto")):
     nome = (arquivo.filename or "").lower()
-    if nome.endswith(".dwg"):
-        raise HTTPException(415, "Arquivos DWG ainda não são lidos diretamente. Salve como DXF no AutoCAD "
-                                 "(Salvar como > DXF) e envie novamente.")
-    if not nome.endswith(".dxf"):
-        raise HTTPException(415, "Envie um arquivo .dxf.")
+    dwg = nome.endswith(".dwg")
+    if not (dwg or nome.endswith(".dxf")):
+        raise HTTPException(415, "Envie a planta em .dwg ou .dxf.")
+    if dwg and not dwg_disponivel():
+        raise HTTPException(415, f"Este servidor ainda não lê DWG. {MENSAGEM_DXF}")
     conteudo = await arquivo.read()
     if len(conteudo) > MAX_UPLOAD_MB * 1024 * 1024:
         raise HTTPException(413, f"Arquivo maior que {MAX_UPLOAD_MB} MB.")
     try:
-        return importar_dxf(conteudo, None if unidade == "auto" else unidade)
-    except ErroDXF as exc:
+        # conversão e leitura levam segundos de CPU: fora do laço de eventos, para não travar os outros usuários
+        return await run_in_threadpool(_ler_planta, conteudo, dwg, None if unidade == "auto" else unidade)
+    except (ErroDXF, ErroDWG) as exc:
         raise HTTPException(422, str(exc))
 
 

@@ -18,13 +18,31 @@ interface Props {
 
 const MARGEM = 0.6; // metros de folga em volta do desenho
 
+type Vista = { x: number; y: number; w: number; h: number };
+
+/** Retângulo que envolve os ambientes, já na coordenada da tela (Y para baixo). */
+function envolver(ambientes: Ambiente[], alturaDesenho: number): Vista {
+  const xs = ambientes.flatMap((a) => a.pontos.map((p) => p[0]));
+  const ys = ambientes.flatMap((a) => a.pontos.map((p) => alturaDesenho - p[1]));
+  const x = Math.min(...xs) - MARGEM;
+  const y = Math.min(...ys) - MARGEM;
+  return { x, y, w: Math.max(...xs) + MARGEM - x, h: Math.max(...ys) + MARGEM - y };
+}
+
 /** Planta em SVG com zoom (roda do mouse) e arrastar. Coordenadas em metros, Y para cima. */
 export function PlantaSVG({ planta, estilos = {}, vigotas = [], aoClicarAmbiente, interativo = true, altura = 460 }: Props) {
   const [, , largura, alturaDesenho] = planta.limites;
-  const inicial = useMemo(
+  const tudo = useMemo<Vista>(
     () => ({ x: -MARGEM, y: -MARGEM, w: largura + 2 * MARGEM, h: alturaDesenho + 2 * MARGEM }),
     [largura, alturaDesenho],
   );
+  // numa folha com várias plantas, cortes e carimbo, abre enquadrado nos ambientes com nome (as plantas baixas)
+  const inicial = useMemo<Vista>(() => {
+    const nomeados = planta.ambientes.filter((a) => a.com_nome);
+    if (!nomeados.length || nomeados.length === planta.ambientes.length) return tudo;
+    const foco = envolver(nomeados, alturaDesenho);
+    return foco.w * foco.h < tudo.w * tudo.h * 0.8 ? foco : tudo;
+  }, [planta.ambientes, alturaDesenho, tudo]);
   const [vista, setVista] = useState(inicial);
   const svgRef = useRef<SVGSVGElement>(null);
   const arraste = useRef<{ x: number; y: number; vista: typeof vista; moveu: boolean } | null>(null);
@@ -130,6 +148,11 @@ export function PlantaSVG({ planta, estilos = {}, vigotas = [], aoClicarAmbiente
 
         {planta.ambientes.map((a) => {
           const est = estilos[a.id];
+          // rótulo só onde ajuda: face sem nome (corte, cobertura) só quando escolhida, e nome que não cabe na
+          // largura do ambiente na tela só aparece com mais zoom, para os textos não se amontoarem
+          if (a.com_nome === false && !est?.selecionado) return null;
+          const xs = a.pontos.map((p) => p[0]);
+          if ((Math.max(...xs) - Math.min(...xs)) / px < Math.min(a.nome.length, 14) * 7 && !est?.selecionado) return null;
           const cx = a.pontos.reduce((s, p) => s + p[0], 0) / a.pontos.length;
           const cy = a.pontos.reduce((s, p) => s + p[1], 0) / a.pontos.length;
           return (
@@ -145,6 +168,7 @@ export function PlantaSVG({ planta, estilos = {}, vigotas = [], aoClicarAmbiente
       {interativo && (
         <div className="planta-controles">
           <button type="button" onClick={() => setVista(inicial)} title="Enquadrar a planta">Enquadrar</button>
+          {inicial !== tudo && <button type="button" onClick={() => setVista(tudo)}>Folha inteira</button>}
           <span>Roda do mouse: zoom · arraste: mover</span>
         </div>
       )}

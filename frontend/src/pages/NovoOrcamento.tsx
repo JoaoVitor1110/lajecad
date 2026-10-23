@@ -252,8 +252,8 @@ function EtapaProjeto({ planta, ocupado, aoEnviar, aoUsarExemplo }: {
                 e.target.value = "";
               }}
             />
-            <strong>{ocupado ? "Lendo o projeto…" : "Arraste o arquivo DXF aqui"}</strong>
-            <span>ou clique para escolher. Recebeu DWG? No AutoCAD, use Salvar como › DXF.</span>
+            <strong>{ocupado ? "Lendo o projeto…" : "Arraste a planta aqui (DWG ou DXF)"}</strong>
+            <span>ou clique para escolher. DWG do AutoCAD 2000 em diante, ou DXF.</span>
           </label>
           <div className="linha-opcoes">
             <label className="inline">

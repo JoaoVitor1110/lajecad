@@ -350,7 +350,7 @@ function PrimeirosPassos({ podeOrcar, podeEquipe }: { podeOrcar: boolean; podeEq
       <h2>Primeiros passos</h2>
       <ol>
         <li><Link to="/sistemas">Ajuste os preços</Link> e a tabela técnica dos seus sistemas de laje (os valores iniciais são exemplos).</li>
-        {podeOrcar && <li>Faça o primeiro orçamento: <Link to="/orcamentos/rapido">rápido, só com as medidas</Link>, ou <Link to="/orcamentos/novo">pela planta em DXF</Link> (dá para testar com a <Link to="/orcamentos/novo?exemplo=1">planta de exemplo</Link>).</li>}
+        {podeOrcar && <li>Faça o primeiro orçamento: <Link to="/orcamentos/rapido">rápido, só com as medidas</Link>, ou <Link to="/orcamentos/novo">pela planta em DWG ou DXF</Link> (dá para testar com a <Link to="/orcamentos/novo?exemplo=1">planta de exemplo</Link>).</li>}
         {podeEquipe && <li><Link to="/usuarios">Convide sua equipe</Link> e defina o papel de cada pessoa.</li>}
       </ol>
     </section>
