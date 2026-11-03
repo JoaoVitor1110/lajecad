@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import case, func
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session
 
 from ..auth import Sessao, exigir, sessao_empresa
@@ -47,16 +47,17 @@ def listar(q: str = "", limite: int = 200, sessao: Sessao = Depends(sessao_empre
     consulta = (db.query(Cliente, resumo.c.orcamentos, resumo.c.vendido, resumo.c.ultimo)
                 .outerjoin(resumo, resumo.c.cliente_id == Cliente.id)
                 .filter(Cliente.empresa_id == sessao.empresa_id))
-    linhas = consulta.all()
-    termo = chave(q, "")[0]
-    digitos = "".join(ch for ch in q if ch.isdigit())
+    termo, digitos = chave(q, q)
     if termo:
-        # filtro em Python para achar com e sem acento/maiúscula igual em SQLite e PostgreSQL
-        linhas = [l for l in linhas if termo in chave(l[0].nome, "")[0] or termo in chave(l[0].cidade, "")[0]
-                  or (len(digitos) >= 3 and digitos in chave("", l[0].telefone)[1])]
-    linhas.sort(key=lambda l: (l[3] is None, -(l[3].timestamp() if l[3] else 0), l[0].nome.casefold()))
+        # colunas já sem acento e sem maiúsculas: o banco filtra igual no SQLite e no PostgreSQL
+        achou = [Cliente.nome_busca.contains(termo, autoescape=True), Cliente.cidade_busca.contains(termo, autoescape=True)]
+        if len(digitos) >= 3:
+            achou.append(Cliente.telefone_digitos.contains(digitos, autoescape=True))
+        consulta = consulta.filter(or_(*achou))
+    linhas = (consulta.order_by(resumo.c.ultimo.desc().nulls_last(), Cliente.nome_busca, Cliente.id)
+              .limit(max(1, min(limite, 1000))).all())
     return [{**_dados(c), "orcamentos": n or 0, "vendido": float(v or 0), "ultimo_orcamento": u.isoformat() if u else None}
-            for c, n, v, u in linhas[: max(1, min(limite, 1000))]]
+            for c, n, v, u in linhas]
 
 
 @router.get("/{cliente_id}")

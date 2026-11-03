@@ -1,10 +1,11 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import models  # noqa: F401  (registra as tabelas)
+from . import config, email, models  # noqa: F401  (models registra as tabelas)
 from .backup import iniciar_agendador
 from .config import APP_NAME, BACKUP_AUTOMATICO, MODO_DESENVOLVIMENTO, STATIC_DIR, problemas_de_seguranca
 from .db import SessionLocal
@@ -21,6 +22,9 @@ async def lifespan(_app: FastAPI):
         # melhor não subir do que subir com uma chave que está publicada no GitHub
         raise RuntimeError("Configuração insegura para produção. Ajuste as variáveis de ambiente:\n- "
                            + "\n- ".join(problemas))
+    if email.ativo() and not config.APP_URL:
+        logging.getLogger("lajecad").warning("SMTP configurado sem APP_URL: o \"esqueci minha senha\" fica desligado "
+                                             "até APP_URL ter o endereço público do sistema.")
     migrar()
     with SessionLocal() as db:
         garantir_superadmin(db)

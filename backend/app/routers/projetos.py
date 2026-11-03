@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import LIMITE_PROJETOS_MES, Sessao, exigir, sessao_empresa
 from ..historico import STATUS_PROJETO, registrar
-from ..consultas import projetos_leves
+from ..consultas import projetos_leves, travar_empresa
 from ..db import get_db
 from ..models import Configuracao, Empresa, Orcamento, Projeto, Usuario, agora
 from ..paginacao import resumo_vigotas
@@ -119,6 +119,7 @@ class Emissao(BaseModel):
 
 @router.post("")
 def emitir_projeto(dados: Emissao, sessao: Sessao = Depends(emitir), db: Session = Depends(get_db)):
+    travar_empresa(db, sessao.empresa_id)
     o = db.get(Orcamento, dados.orcamento_id)
     if o is None or o.empresa_id != sessao.empresa_id:
         raise HTTPException(404, "Orçamento não encontrado.")

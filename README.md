@@ -150,7 +150,7 @@ SMTP_REMETENTE=LajeCAD <nao-responda@seudominio.com.br>
 APP_URL=https://lajecad.seudominio.com.br   # endereço usado nos links dos e-mails
 ```
 
-O *Esqueci minha senha* responde sempre igual (não revela quais e-mails têm cadastro) e aceita até 3 pedidos por
+O *Esqueci minha senha* só funciona com `APP_URL` preenchido: sem ele o link usaria o endereço pelo qual o pedido chegou, que quem pede pode forjar (o e-mail da vítima apontaria para outro site, levando o link junto). Ele responde sempre igual (não revela quais e-mails têm cadastro) e aceita até 3 pedidos por
 e-mail e 20 por endereço de rede por hora. Para não cair no spam, configure SPF e DKIM do domínio do remetente no
 provedor de e-mail.
 

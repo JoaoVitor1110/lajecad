@@ -1,10 +1,10 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import email
+from .. import config, email
 from ..auth import (PERMISSOES, Sessao, conferir_senha, criar_token, gerar_hash, hash_token_link, limite_esqueci_email,
                     limite_esqueci_ip, limite_login, limite_login_email, sessao_atual, validar_senha_nova)
 from ..contas import criar_link
@@ -47,7 +47,7 @@ def perfil(sessao_ou_usuario, db: Session, empresa_id: int | None = None) -> dic
 
 @router.get("/publico")
 def publico():
-    return {"app": APP_NAME, "permite_cadastro": PERMITIR_CADASTRO, "email": email.ativo()}
+    return {"app": APP_NAME, "permite_cadastro": PERMITIR_CADASTRO, "email": email.esqueci_disponivel()}
 
 
 class Esqueci(BaseModel):
@@ -55,12 +55,12 @@ class Esqueci(BaseModel):
 
 
 @router.post("/esqueci-senha")
-def esqueci_senha(dados: Esqueci, request: Request, db: Session = Depends(get_db)):
+def esqueci_senha(dados: Esqueci, request: Request, envios: BackgroundTasks, db: Session = Depends(get_db)):
     """Manda o link de nova senha por e-mail. A resposta é sempre a mesma: não revela quais e-mails têm cadastro."""
-    resposta = {"ok": True, "email_disponivel": email.ativo()}
+    resposta = {"ok": True, "email_disponivel": email.esqueci_disponivel()}
     endereco = dados.email.strip().lower()
     ip = request.client.host if request.client else "?"
-    if not email.ativo() or not limite_esqueci_ip.permite(ip) or not limite_esqueci_email.permite(endereco):
+    if not email.esqueci_disponivel() or not limite_esqueci_ip.permite(ip) or not limite_esqueci_email.permite(endereco):
         return resposta
     u = db.query(Usuario).filter(Usuario.email == endereco).one_or_none()
     empresa = db.get(Empresa, u.empresa_id) if u and u.empresa_id else None
@@ -69,7 +69,9 @@ def esqueci_senha(dados: Esqueci, request: Request, db: Session = Depends(get_db
     tipo = "convite" if u.senha_hash is None else "redefinicao"
     token = criar_link(db, u, tipo)
     db.commit()
-    email.enviar_link(u.nome, u.email, tipo, email.link_senha(str(request.base_url), token), empresa.nome if empresa else None)
+    # depois da resposta: o tempo do SMTP não pode revelar que o e-mail tem cadastro
+    envios.add_task(email.enviar_link, u.nome, u.email, tipo, f"{config.APP_URL}/definir-senha?token={token}",
+                    empresa.nome if empresa else None)
     return resposta
 
 
@@ -173,12 +175,17 @@ def definir_senha(dados: DefinirSenha, db: Session = Depends(get_db)):
     u = db.get(Usuario, t.usuario_id)
     if not u.ativo:
         raise HTTPException(403, "Este usuário foi desativado.")
+    # marca como usado só se ninguém marcou antes: dois envios juntos do mesmo link passavam os dois pela conferência
+    marcados = (db.query(TokenSenha).filter(TokenSenha.id == t.id, TokenSenha.usado_em.is_(None))
+                .update({TokenSenha.usado_em: _agora()}, synchronize_session=False))
+    if marcados == 0:
+        db.rollback()
+        raise HTTPException(404, "Este link já foi usado. Entre com a senha definida ou peça um novo link.")
     if dados.nome and dados.nome.strip():
         u.nome = dados.nome.strip()
     u.senha_hash = gerar_hash(dados.senha)
     u.token_versao += 1
     u.ultimo_acesso = _agora()
-    t.usado_em = _agora()
     db.commit()
     return {"token": criar_token(u), **perfil(u, db)}
 

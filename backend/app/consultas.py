@@ -11,7 +11,7 @@ from typing import Callable
 
 from sqlalchemy.orm import Query, Session
 
-from .models import Projeto
+from .models import Empresa, Projeto
 
 
 def projetos_leves(db: Session, *filtros, chaves: tuple[str, ...] = ("orcamento",),
@@ -44,3 +44,10 @@ def separar_planta(dados: dict) -> tuple[dict, dict | None]:
 def com_planta(obj) -> dict:
     """`dados` com a planta de volta, para a tela do orçamento (que a desenha)."""
     return {**(obj.dados or {}), "planta": obj.planta}
+
+
+def travar_empresa(db: Session, empresa_id: int) -> None:
+    """Fila por fábrica para o que confere e depois grava (emitir OF, programar entrega): o segundo pedido espera
+    o primeiro terminar e já vê o que ele gravou. Sem isso, dois cliques juntos passavam os dois pela conferência
+    ("já emitido?", "já está em outra entrega?", cota do plano). No SQLite (só testes) não faz nada."""
+    db.query(Empresa.id).filter(Empresa.id == empresa_id).with_for_update().one()

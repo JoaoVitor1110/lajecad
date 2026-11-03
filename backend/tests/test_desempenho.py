@@ -119,3 +119,57 @@ def test_lista_de_entregas_nao_faz_uma_consulta_por_entrega(c, nova_fabrica):
     com_seis, lista = contar()
     assert com_seis == com_duas, f"{com_duas} consultas com 2 entregas, {com_seis} com 6"
     assert lista[0]["ajudantes_nomes"] == ["Ajudante 0", "Ajudante 1"] and lista[0]["motorista"]["nome"] == "Motorista"
+
+
+def test_painel_nao_carrega_todos_os_orcamentos_da_fabrica(c, nova_fabrica):
+    # bug (revisão): a cada abertura o painel lia todos os orçamentos (com o resumo) e todos os projetos da
+    # fábrica, de todos os anos, para filtrar o período em Python
+    from datetime import datetime, timedelta, timezone
+
+    from app.db import SessionLocal
+    from app.models import Orcamento
+    from test_projetos import _rapido
+
+    _, h, _ = nova_fabrica(plano="fabrica")
+    velho = _rapido(c, h, [("Sala", 4, 5)])
+    c.patch(f"/api/orcamentos/{velho['id']}/status", headers=h, json={"status": "aprovado"})
+    esquecido = _rapido(c, h, [("Quarto", 3, 4)])
+    c.patch(f"/api/orcamentos/{esquecido['id']}/status", headers=h, json={"status": "enviado"})
+    ha_tres_anos = datetime.now(timezone.utc) - timedelta(days=3 * 365)
+    with SessionLocal() as db:
+        for i, oid in enumerate((velho["id"], esquecido["id"])):
+            quando = ha_tres_anos + timedelta(days=i)
+            db.query(Orcamento).filter(Orcamento.id == oid).update({"criado_em": quando, "status_em": quando})
+        db.commit()
+    novo = _rapido(c, h, [("Cozinha", 3, 3)])
+
+    with _sql() as comandos:
+        d = c.get("/api/painel?dias=30", headers=h).json()
+    com_resumo = [s for s in comandos if "orcamentos.resumo" in s]
+    assert com_resumo and all(re.search(r"criado_em >=|status_em <=|LIMIT", s) for s in com_resumo), com_resumo
+    assert not [s for s in comandos if re.search(r"projetos\.dados", s) and "status IN" not in s]
+    # os números de sempre continuam certos
+    assert d["kpis"]["orcamentos"] == 1 and d["kpis"]["vendido"] == 0
+    assert d["tecnico"]["saldo_m2"] == velho["area_m2"]  # vendido há 3 anos, ainda sem OF
+    assert [f["id"] for f in d["followup"]] == [esquecido["id"]]
+    assert [r["id"] for r in d["recentes"]] == [novo["id"], esquecido["id"], velho["id"]]
+
+
+def test_clientes_filtrados_no_banco(c, nova_fabrica):
+    # bug (revisão): salvar orçamento e buscar cliente traziam todos os clientes da fábrica para comparar em Python
+    from test_projetos import _rapido
+
+    _, h, _ = nova_fabrica()
+    for i in range(5):
+        c.post("/api/clientes", headers=h, json={"nome": f"Cliente Número {i}", "cidade": "Franca - SP"})
+    c.post("/api/clientes", headers=h, json={"nome": "José da Conceição", "telefone": "(16) 3333-4444", "cidade": "Ribeirão Preto"})
+
+    with _sql() as comandos:
+        achados = c.get("/api/clientes", headers=h, params={"q": "JOSE CONCEICAO"[:4]}).json()
+        _rapido(c, h, [("Sala", 4, 5)])  # cria o orçamento para "Cliente" e liga ao cadastro
+    sobre_clientes = [s for s in comandos if re.search(r"FROM clientes\b", s)]
+    assert sobre_clientes and all(re.search(r"WHERE .*clientes\.nome_busca", s, re.S) for s in sobre_clientes), sobre_clientes
+    assert [x["nome"] for x in achados] == ["José da Conceição"]
+    assert [x["nome"] for x in c.get("/api/clientes", headers=h, params={"q": "3333"}).json()] == ["José da Conceição"]
+    assert [x["nome"] for x in c.get("/api/clientes", headers=h, params={"q": "ribeirao"}).json()] == ["José da Conceição"]
+    assert c.get("/api/clientes", headers=h, params={"q": "%"}).json() == []  # % não é curinga

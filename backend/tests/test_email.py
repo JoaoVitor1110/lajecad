@@ -97,3 +97,15 @@ def test_criar_fabrica_manda_convite_ao_dono(c, smtp, admin):
     r = c.post("/api/admin/empresas", headers=admin,
                json={"nome": "Lajes Nova Era", "plano": "basico", "dono_nome": "Rita", "dono_email": email}).json()
     assert r["email_enviado"] is True and smtp.recebidos[-1]["para"] == [email]
+
+
+def test_esqueci_sem_app_url_nao_manda_link_para_o_endereco_do_pedido(c, smtp, nova_fabrica, monkeypatch):
+    # bug: sem APP_URL o link ia com o endereço pelo qual o pedido chegou; quem pede com outro Host (ou
+    # X-Forwarded-Host) fazia o e-mail de nova senha da vítima apontar para o site dele, levando o token junto
+    _, _, email_dono = nova_fabrica()
+    monkeypatch.setattr(config, "APP_URL", "")
+    antes = len(smtp.recebidos)
+    r = c.post("/api/auth/esqueci-senha", json={"email": email_dono}, headers={"Host": "site-do-atacante.com"})
+    assert r.json() == {"ok": True, "email_disponivel": False}
+    assert len(smtp.recebidos) == antes
+    assert c.get("/api/auth/publico").json()["email"] is False  # a tela de login não oferece o "esqueci"

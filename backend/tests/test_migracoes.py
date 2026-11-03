@@ -119,3 +119,22 @@ def test_fabricas_de_antes_da_cobranca_ficam_isentas(tmp_path):
         assert con.execute(text("SELECT assinatura, teste_ate FROM empresas")).one() == ("isenta", None)
     command.downgrade(cfg, "0009")
     assert "assinatura" not in {c["name"] for c in inspect(create_engine(url)).get_columns("empresas")}
+
+
+def test_clientes_existentes_ganham_os_campos_de_busca(tmp_path):
+    url = f"sqlite:///{tmp_path}/busca.db"
+    cfg = _cfg(url)
+    command.upgrade(cfg, "0010")
+    engine = create_engine(url)
+    agora = datetime.now(timezone.utc)
+    with engine.begin() as con:
+        con.execute(text("INSERT INTO empresas (nome, cnpj, plano, ativa, criado_em, assinatura) VALUES ('F', '', 'basico', 1, :t, 'isenta')"),
+                    {"t": agora})
+        con.execute(text("INSERT INTO clientes (empresa_id, nome, telefone, email, cidade, observacoes, criado_em) VALUES "
+                         "(1, '  JOSÉ  da Conceição ', '(16) 3333-4444', '', 'Ribeirão Preto', '', :t)"), {"t": agora})
+    command.upgrade(cfg, "head")
+    with engine.connect() as con:
+        assert con.execute(text("SELECT nome_busca, cidade_busca, telefone_digitos FROM clientes")).one() == (
+            "jose da conceicao", "ribeirao preto", "1633334444")
+    command.downgrade(cfg, "0010")
+    assert "nome_busca" not in {c["name"] for c in inspect(create_engine(url)).get_columns("clientes")}

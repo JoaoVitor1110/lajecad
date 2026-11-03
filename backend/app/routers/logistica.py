@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, defer
 
 from ..auth import Sessao, exigir, sessao_empresa
-from ..consultas import projetos_leves
+from ..consultas import projetos_leves, travar_empresa
 from ..db import get_db
 from ..historico import STATUS_ENTREGA, registrar
 from ..logistica import itens_da_carga
@@ -347,6 +347,7 @@ def _aplicar(e: Entrega, dados: EntregaEntrada, itens: list[dict], peso: float, 
 
 @router.post("/entregas")
 def criar_entrega(dados: EntregaEntrada, sessao: Sessao = Depends(editar), db: Session = Depends(get_db)):
+    travar_empresa(db, sessao.empresa_id)
     _validar_equipe(db, sessao, dados)
     projetos = _carregar_projetos(db, sessao, dados.projetos)
     itens, peso = _carga(db, sessao, projetos, dados.levar)
@@ -379,6 +380,7 @@ def criar_entrega(dados: EntregaEntrada, sessao: Sessao = Depends(editar), db: S
 @router.put("/entregas/{entrega_id}")
 def atualizar_entrega(entrega_id: int, dados: EntregaEntrada, sessao: Sessao = Depends(editar),
                       db: Session = Depends(get_db)):
+    travar_empresa(db, sessao.empresa_id)
     e = _entrega(db, sessao, entrega_id)
     if e.status != "programada":
         raise HTTPException(409, "Só dá para editar uma entrega programada.")

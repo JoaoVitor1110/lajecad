@@ -22,6 +22,12 @@ def ativo() -> bool:
     return bool(config.SMTP_HOST and config.SMTP_REMETENTE)
 
 
+def esqueci_disponivel() -> bool:
+    """O "esqueci minha senha" só manda link com APP_URL: sem ele o link usaria o endereço do pedido, que quem
+    pede escolhe (o e-mail da vítima apontaria para o site do atacante, com o token junto)."""
+    return ativo() and bool(config.APP_URL)
+
+
 def _entregar(msg: EmailMessage) -> None:
     contexto = ssl.create_default_context()
     if config.SMTP_PORT == 465:

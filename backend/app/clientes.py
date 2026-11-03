@@ -2,21 +2,14 @@
 
 from __future__ import annotations
 
-import re
-import unicodedata
-
 from sqlalchemy.orm import Session
 
-from .models import Cliente
-
-
-def sem_acento(texto: str) -> str:
-    return unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
+from .models import Cliente, so_digitos, texto_busca
 
 
 def chave(nome: str, telefone: str) -> tuple[str, str]:
     """Mesmo cliente = mesmo nome (sem diferença de maiúsculas, acentos e espaços) e mesmo telefone (só os dígitos)."""
-    return sem_acento(" ".join((nome or "").split())).casefold(), re.sub(r"\D", "", telefone or "")
+    return texto_busca(nome), so_digitos(telefone)
 
 
 def vincular(db: Session, empresa_id: int, nome: str, telefone: str = "", cidade: str = "",
@@ -29,11 +22,13 @@ def vincular(db: Session, empresa_id: int, nome: str, telefone: str = "", cidade
     if not (nome or "").strip():
         return None
     procurado = chave(nome, telefone)
-    candidatos = db.query(Cliente).filter(Cliente.empresa_id == empresa_id).all()
+    # só os de mesmo nome (pelo índice), não a lista inteira da fábrica
+    candidatos = (db.query(Cliente).filter(Cliente.empresa_id == empresa_id, Cliente.nome_busca == procurado[0])
+                  .order_by(Cliente.id).all())
     for c in candidatos:
-        nome_c, tel_c = chave(c.nome, c.telefone)
+        tel_c = so_digitos(c.telefone)
         # sem telefone no orçamento, basta o nome; com telefone, os dois precisam bater
-        if nome_c == procurado[0] and (not procurado[1] or not tel_c or tel_c == procurado[1]):
+        if not procurado[1] or not tel_c or tel_c == procurado[1]:
             if not c.telefone and telefone:
                 c.telefone = telefone
             if not c.cidade and cidade:

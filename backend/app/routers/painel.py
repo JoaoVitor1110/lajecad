@@ -3,6 +3,7 @@
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session, load_only
 
 from ..auth import Sessao, sessao_empresa
@@ -58,11 +59,18 @@ def painel(dias: int = Query(90), sessao: Sessao = Depends(sessao_empresa), db: 
     campos = (Orcamento.id, Orcamento.numero, Orcamento.cliente, Orcamento.obra, Orcamento.telefone, Orcamento.status,
               Orcamento.total, Orcamento.area_m2, Orcamento.criado_em, Orcamento.status_em, Orcamento.criado_por_id,
               Orcamento.resumo)
-    todos = (db.query(Orcamento).options(load_only(*campos))
-             .filter(Orcamento.empresa_id == sessao.empresa_id).order_by(Orcamento.criado_em.desc()).all())
-    for o in todos:
-        o.criado_em, o.status_em = _utc(o.criado_em), _utc(o.status_em)
+    da_fabrica = Orcamento.empresa_id == sessao.empresa_id
 
+    def orcamentos(*filtros, ordem=Orcamento.criado_em.desc(), limite: int | None = None) -> list[Orcamento]:
+        q = db.query(Orcamento).options(load_only(*campos)).filter(da_fabrica, *filtros).order_by(ordem)
+        lista = (q.limit(limite) if limite else q).all()
+        for o in lista:
+            o.criado_em, o.status_em = _utc(o.criado_em), _utc(o.status_em)
+        return lista
+
+    # só o que cai no período (e no período anterior, para comparar): com anos de orçamentos, ler tudo pesava
+    todos = orcamentos(or_(Orcamento.criado_em >= anterior,
+                           and_(Orcamento.status.in_(("aprovado", "perdido")), Orcamento.status_em >= anterior)))
     criados = [o for o in todos if o.criado_em >= inicio]
     criados_ant = [o for o in todos if anterior <= o.criado_em < inicio]
     aprovados = [o for o in todos if o.status == "aprovado" and o.status_em >= inicio]
@@ -123,19 +131,23 @@ def painel(dias: int = Query(90), sessao: Sessao = Depends(sessao_empresa), db: 
             sistemas[s["nome"]]["vigotas_ml"] += s.get("vigotas_ml", 0)
 
     # o que falta fabricar: ordens de fabricação emitidas ou em produção (independe do período)
-    ofs = projetos_leves(db, Projeto.empresa_id == sessao.empresa_id, chaves=("orcamento", "sistemas", "producao"))
-    abertos = [p for p in ofs if p.status in ("emitido", "em_producao")]
+    abertos = projetos_leves(db, Projeto.empresa_id == sessao.empresa_id, Projeto.status.in_(("emitido", "em_producao")),
+                             chaves=("sistemas", "producao"))
     for p in abertos:
         nomes_sis = {s.get("id"): s.get("nome") for s in (p.dados or {}).get("sistemas", [])}
         for linha in (p.dados or {}).get("producao", []):
             nome = nomes_sis.get(linha["sistema_id"], f"Sistema {linha['sistema_id']}")
             producao[nome][linha["comprimento_m"]] += linha.get("quantidade", 0)
-    area_emitida: dict = defaultdict(float)
-    for p in ofs:
-        if p.status in ATIVOS:
-            area_emitida[p.orcamento_id] += p.area_m2
-    saldo_m2 = sum(max(0.0, o.area_m2 - area_emitida[o.id]) for o in todos if o.status == "aprovado")
-    projetos_periodo = [p for p in ofs if _utc(p.criado_em) >= inicio and p.status != "cancelado"]
+    # m² vendidos (de sempre) que ainda não viraram OF: só números, somados por orçamento no banco
+    emitida = (db.query(Projeto.orcamento_id, func.sum(Projeto.area_m2).label("area"))
+               .filter(Projeto.empresa_id == sessao.empresa_id, Projeto.status.in_(ATIVOS))
+               .group_by(Projeto.orcamento_id).subquery())
+    saldo_m2 = sum(max(0.0, (area or 0) - (feita or 0)) for area, feita in
+                   db.query(Orcamento.area_m2, emitida.c.area).outerjoin(emitida, emitida.c.orcamento_id == Orcamento.id)
+                   .filter(da_fabrica, Orcamento.status == "aprovado"))
+    projetos_periodo = (db.query(func.count(Projeto.id))
+                        .filter(Projeto.empresa_id == sessao.empresa_id, Projeto.criado_em >= inicio,
+                                Projeto.status != "cancelado").scalar())
 
     projetos = [o for o in criados if (o.resumo or {}).get("ambientes")]
     com_avisos = [o for o in criados if (o.resumo or {}).get("avisos")]
@@ -157,38 +169,41 @@ def painel(dias: int = Query(90), sessao: Sessao = Depends(sessao_empresa), db: 
         "followup": [
             {"id": o.id, "numero": o.numero, "cliente": o.cliente, "telefone": o.telefone, "total": _r(o.total),
              "dias": (agora - o.status_em).days}
-            for o in sorted((o for o in todos if o.status == "enviado"
-                             and agora - o.status_em >= timedelta(days=DIAS_FOLLOWUP)), key=lambda o: o.status_em)
-        ][:8],
+            for o in orcamentos(Orcamento.status == "enviado", Orcamento.status_em <= agora - timedelta(days=DIAS_FOLLOWUP),
+                                ordem=Orcamento.status_em, limite=8)
+        ],
         "tecnico": {
             "projetos": len(projetos),
             "ambientes": sum(o.resumo.get("ambientes", 0) for o in projetos),
             "area_media_m2": _r(sum(o.area_m2 for o in projetos) / len(projetos)) if projetos else None,
             "vao_max_m": max((o.resumo.get("vao_max_m", 0) for o in projetos), default=None),
             "com_avisos": len(com_avisos),
-            "projetos_emitidos": len(projetos_periodo),
+            "projetos_emitidos": projetos_periodo,
             "ofs_abertas": len(abertos),
             "saldo_m2": _r(saldo_m2),
         },
         "avisos": [{"id": o.id, "numero": o.numero, "cliente": o.cliente, "avisos": o.resumo["avisos"][:3],
                     "total_avisos": len(o.resumo["avisos"])} for o in com_avisos[:6]],
         "cota": cota(db, sessao.empresa_id),
-        "logistica": _logistica(db, sessao.empresa_id, agora.date(), ofs),
+        "logistica": _logistica(db, sessao.empresa_id, agora.date()),
         "recentes": [
             {"id": o.id, "numero": o.numero, "cliente": o.cliente, "obra": o.obra, "status": o.status,
              "area_m2": _r(o.area_m2), "total": _r(o.total), "ambientes": (o.resumo or {}).get("ambientes", 0),
              "sistemas": [s["nome"] for s in (o.resumo or {}).get("sistemas", [])],
              "vao_max_m": (o.resumo or {}).get("vao_max_m"), "criado_em": o.criado_em.isoformat()}
-            for o in todos[:6]
+            for o in orcamentos(limite=6)
         ],
     }
 
 
-def _logistica(db: Session, empresa_id: int, hoje, projetos: list) -> dict:
+def _logistica(db: Session, empresa_id: int, hoje) -> dict:
     proximas = (db.query(Entrega).filter(Entrega.empresa_id == empresa_id, Entrega.status.in_(("programada", "em_rota")))
                 .order_by(Entrega.data, Entrega.numero).all())
-    em_entrega = {pid for (pid,) in db.query(EntregaProjeto.projeto_id).join(Entrega, Entrega.id == EntregaProjeto.entrega_id)
-                  .filter(Entrega.empresa_id == empresa_id, Entrega.status != "cancelada")}
+    em_entrega = (db.query(EntregaProjeto.projeto_id).join(Entrega, Entrega.id == EntregaProjeto.entrega_id)
+                  .filter(Entrega.empresa_id == empresa_id, Entrega.status != "cancelada"))
+    a_programar = (db.query(func.count(Projeto.id))
+                   .filter(Projeto.empresa_id == empresa_id, Projeto.status.in_(("emitido", "em_producao", "produzido")),
+                           Projeto.id.not_in(em_entrega)).scalar())
     veiculos = dict(db.query(Veiculo.id, Veiculo.nome).filter(Veiculo.empresa_id == empresa_id).all())
     motoristas = dict(db.query(MembroEquipe.id, MembroEquipe.nome).filter(MembroEquipe.empresa_id == empresa_id).all())
 
@@ -200,8 +215,7 @@ def _logistica(db: Session, empresa_id: int, hoje, projetos: list) -> dict:
     return {
         "hoje": sum(1 for e in proximas if e.data == hoje),
         "atrasadas": sum(1 for e in proximas if e.data < hoje),
-        "a_programar": sum(1 for p in projetos if p.status in ("emitido", "em_producao", "produzido")
-                           and p.id not in em_entrega),
+        "a_programar": a_programar,
         "proximas": [{"id": e.id, "numero": e.numero, "data": e.data.isoformat(), "periodo": e.periodo,
                       "status": e.status, "cliente": cliente(e), "cidade": (e.endereco or {}).get("cidade", ""),
                       "veiculo": veiculos.get(e.veiculo_id), "motorista": motoristas.get(e.motorista_id),

@@ -1,9 +1,9 @@
-from datetime import datetime, timezone
-
-from datetime import date
+import re
+import unicodedata
+from datetime import date, datetime, timezone
 
 from sqlalchemy import (JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, Numeric, String,
-                        UniqueConstraint)
+                        UniqueConstraint, event)
 from sqlalchemy.orm import Mapped, deferred, mapped_column
 
 from .db import Base
@@ -108,7 +108,8 @@ class Cliente(Base):
     mudar depois) e aponta para cá para juntar o histórico."""
 
     __tablename__ = "clientes"
-    __table_args__ = (Index("ix_clientes_empresa_nome", "empresa_id", "nome"),)
+    __table_args__ = (Index("ix_clientes_empresa_nome", "empresa_id", "nome"),
+                      Index("ix_clientes_empresa_nome_busca", "empresa_id", "nome_busca"))
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id", name="fk_clientes_empresa"))
@@ -118,6 +119,26 @@ class Cliente(Base):
     cidade: Mapped[str] = mapped_column(String(120), default="")
     observacoes: Mapped[str] = mapped_column(String(2000), default="")
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    # para buscar no banco sem diferença de maiúsculas e acentos (preenchidas sozinhas a cada gravação)
+    nome_busca: Mapped[str] = mapped_column(String(160), default="")
+    cidade_busca: Mapped[str] = mapped_column(String(120), default="")
+    telefone_digitos: Mapped[str] = mapped_column(String(40), default="")
+
+
+def texto_busca(texto: str) -> str:
+    """"  José  da SILVA " → "jose da silva": sem acentos, sem maiúsculas e com espaços simples."""
+    sem_acento = unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode()
+    return " ".join(sem_acento.split()).casefold()
+
+
+def so_digitos(texto: str) -> str:
+    return re.sub(r"\D", "", texto or "")
+
+
+@event.listens_for(Cliente, "before_insert")
+@event.listens_for(Cliente, "before_update")
+def _campos_de_busca(_mapper, _conexao, c: Cliente) -> None:
+    c.nome_busca, c.cidade_busca, c.telefone_digitos = texto_busca(c.nome), texto_busca(c.cidade), so_digitos(c.telefone)
 
 
 class Orcamento(Base):
