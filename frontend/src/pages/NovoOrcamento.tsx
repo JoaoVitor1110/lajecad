@@ -4,8 +4,8 @@ import { CondicoesOrcamento } from "../components/CondicoesOrcamento";
 import { TipoOrcamento } from "../components/TipoOrcamento";
 import { PlantaSVG, type EstiloAmbiente } from "../components/PlantaSVG";
 import { api } from "../lib/api";
-import { corSistema, num } from "../lib/formato";
-import { montarItens } from "../lib/orcamento";
+import { corSistema, num, numeroOrcamento } from "../lib/formato";
+import { atualizarPrecos, montarItens, precosMudaram, sistemasParaEditar } from "../lib/orcamento";
 import type {
   Configuracao, DadosOrcamento, Direcao, OpcoesOrcamento, OrcamentoCompleto, Paginacao, Planta, Sistema,
 } from "../lib/tipos";
@@ -17,7 +17,8 @@ interface Escolha {
   direcao: Direcao;
 }
 
-export function NovoOrcamento() {
+/** Orçamento pela planta (DWG/DXF). Com `existente`, reabre um orçamento salvo com a planta e as escolhas dele. */
+export function NovoOrcamento({ existente }: { existente?: OrcamentoCompleto }) {
   const navegar = useNavigate();
   const [params] = useSearchParams();
   const [etapa, setEtapa] = useState(0);
@@ -35,18 +36,35 @@ export function NovoOrcamento() {
 
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
+  const [atuais, setAtuais] = useState<{ config: Configuracao; sistemas: Sistema[] } | null>(null);
 
   useEffect(() => {
-    api.get<Sistema[]>("/api/sistemas").then((s) => {
+    Promise.all([api.get<Sistema[]>("/api/sistemas"), api.get<Configuracao>("/api/configuracao")]).then(([s, c]) => {
       const ativos = s.filter((x) => x.ativo);
-      setSistemas(ativos);
+      setAtuais({ config: c, sistemas: ativos });
       setSistemaPadrao(ativos.find((x) => x.altura_cm === 16)?.id ?? ativos[0]?.id ?? 0);
-    });
-    api.get<Configuracao>("/api/configuracao").then((c) => {
+      if (existente && existente.dados.planta) {
+        const d = existente.dados;
+        setCliente({ cliente: existente.cliente, obra: existente.obra, cidade: existente.cidade, telefone: existente.telefone });
+        setSistemas(sistemasParaEditar(d.sistemas, ativos));
+        setConfig(d.config);
+        setOpcoes(d.opcoes);
+        setPlanta(d.planta);
+        setEscolhas(Object.fromEntries(d.paginacao.paineis.map((p) => [p.id, { sistema_id: p.sistema_id, direcao: p.direcao }])));
+        setPaginacao(d.paginacao);
+        setEtapa(4);
+        return;
+      }
+      setSistemas(ativos);
       setConfig(c);
       setOpcoes((o) => ({ ...o, margem_pct: c.comercial.margem_padrao }));
     });
-  }, []);
+  }, [existente]);
+
+  const mudouPreco = !!existente && !!atuais && !!config && precosMudaram(config, sistemas, atuais.config, atuais.sistemas);
+  // a paginação só vale se foi feita com as lajes e escolhas de agora (ao editar, mudar a seleção pede paginar de novo)
+  const paginacaoValida = !!paginacao && paginacao.paineis.length === Object.keys(escolhas).length
+    && paginacao.paineis.every((p) => escolhas[p.id]?.sistema_id === p.sistema_id && escolhas[p.id]?.direcao === p.direcao);
 
   async function executar(acao: () => Promise<void>) {
     setErro("");
@@ -107,9 +125,10 @@ export function NovoOrcamento() {
         planta: planta!, paginacao: paginacao!, sistemas, opcoes, itens: calculo!.itens, subtotal: calculo!.subtotal,
         config: config!,
       };
-      const o = await api.post<OrcamentoCompleto>("/api/orcamentos", {
-        ...cliente, status: "rascunho", area_m2: calculo!.area, total: calculo!.total, dados,
-      });
+      const corpo = { ...cliente, status: existente?.status ?? "rascunho", area_m2: calculo!.area, total: calculo!.total, dados };
+      const o = existente
+        ? await api.put<OrcamentoCompleto>(`/api/orcamentos/${existente.id}`, corpo)
+        : await api.post<OrcamentoCompleto>("/api/orcamentos", corpo);
       navegar(`/orcamentos/${o.id}`);
     });
 
@@ -126,16 +145,26 @@ export function NovoOrcamento() {
     <>
       <header className="topo">
         <div>
-          <h1>Orçamento pela planta</h1>
+          {existente && <p className="migalha">Orçamentos / {numeroOrcamento(existente.numero)}</p>}
+          <h1>{existente ? `Editar orçamento ${numeroOrcamento(existente.numero)}` : "Orçamento pela planta"}</h1>
           <p className="sub">{cliente.cliente ? `${cliente.cliente}${cliente.obra ? ` · ${cliente.obra}` : ""}` : "Preencha os dados e envie o projeto"}</p>
         </div>
-        <TipoOrcamento />
+        {!existente && <TipoOrcamento />}
       </header>
+      {mudouPreco && (
+        <div className="aviso linha-aviso">
+          <span>Os preços da fábrica mudaram desde este orçamento. Ele continua com os preços de quando foi feito.</span>
+          <button type="button" className="pequeno" onClick={() => {
+            setConfig(atuais!.config);
+            setSistemas(atualizarPrecos(sistemas, atuais!.sistemas));
+          }}>Usar preços atuais</button>
+        </div>
+      )}
 
       <ol className="etapas">
         {ETAPAS.map((e, i) => (
           <li key={e} className={i === etapa ? "atual" : i < etapa ? "feita" : ""}>
-            <button type="button" disabled={i > etapa} onClick={() => setEtapa(i)}>
+            <button type="button" disabled={i > etapa && !(existente && (i <= 2 || paginacaoValida))} onClick={() => setEtapa(i)}>
               <span className="etapa-num">{i + 1}</span>
               {e}
             </button>
@@ -204,8 +233,8 @@ export function NovoOrcamento() {
           <button type="button" className="primario" onClick={() => setEtapa(4)}>Ver orçamento</button>
         )}
         {etapa === 4 && (
-          <button type="button" className="primario" disabled={ocupado} onClick={salvar}>
-            {ocupado ? "Salvando…" : "Salvar orçamento"}
+          <button type="button" className="primario" disabled={ocupado || !paginacaoValida} onClick={salvar}>
+            {ocupado ? "Salvando…" : existente ? "Salvar alterações" : "Salvar orçamento"}
           </button>
         )}
       </footer>

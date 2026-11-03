@@ -195,6 +195,7 @@ label.check input { width: auto; }
 .bloco-erro { background: var(--superficie); border: 1px solid var(--perigo); border-radius: var(--raio); padding: 10px 14px; }
 .aviso { background: var(--alerta-fundo); color: var(--alerta-texto); padding: 8px 12px; border-radius: var(--raio); margin: 0; font-size: 13px; }
 .avisos { display: flex; flex-direction: column; gap: 6px; }
+.linha-aviso { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sucesso { color: var(--sucesso); margin: 0; font-weight: 500; }
 
 /* Assistente */

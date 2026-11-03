@@ -10,7 +10,7 @@ import uuid
 os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL", f"sqlite:///{tempfile.mkdtemp()}/teste.db")
 os.environ["ADMIN_EMAIL"] = "suporte@lajecad.com.br"
 os.environ["ADMIN_PASSWORD"] = "senha-do-suporte"
-os.environ["SECRET_KEY"] = "chave-de-teste"
+os.environ["SECRET_KEY"] = "chave-de-teste-com-pelo-menos-32-caracteres"
 os.environ["PERMITIR_CADASTRO"] = "true"
 os.environ["BACKUP_AUTOMATICO"] = "false"
 os.environ["BACKUP_DIR"] = tempfile.mkdtemp()

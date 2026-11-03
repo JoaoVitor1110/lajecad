@@ -92,6 +92,7 @@ export function OrcamentoDetalhe() {
           ) : (
             <span className={`selo ${o.status}`}>{STATUS_ROTULO[o.status]}</span>
           )}
+          {editavel && !temProjetoAtivo && <Link to={`/orcamentos/${o.id}/editar`} className="botao">Editar</Link>}
           {temProjetoAtivo && (
             <label className="check">
               <input id="imprimir-com-projetos" type="checkbox" checked={comProjetos} onChange={(e) => setComProjetos(e.target.checked)} />

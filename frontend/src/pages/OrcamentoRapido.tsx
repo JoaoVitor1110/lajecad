@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { CondicoesOrcamento } from "../components/CondicoesOrcamento";
 import { TipoOrcamento } from "../components/TipoOrcamento";
 import { api } from "../lib/api";
-import { num } from "../lib/formato";
-import { montarItens } from "../lib/orcamento";
+import { num, numeroOrcamento } from "../lib/formato";
+import { atualizarPrecos, montarItens, precosMudaram, sistemasParaEditar } from "../lib/orcamento";
 import type { Comodo, Configuracao, DadosOrcamento, OpcoesOrcamento, OrcamentoCompleto, Paginacao, Sistema } from "../lib/tipos";
 
 interface Linha {
@@ -18,9 +18,13 @@ interface Linha {
 let sequencia = 0;
 const novaLinha = (sistema_id: number, nome = ""): Linha => ({ id: `C${++sequencia}`, nome, vao: "", largura: "", sistema_id });
 const numero = (v: string) => Number(v.replace(",", "."));
+const texto = (v: number) => (v ? String(v).replace(".", ",") : "");
 
-/** Orçamento sem planta: o cliente informa os cômodos (vão × largura) e o sistema calcula tudo pela tabela da fábrica. */
-export function OrcamentoRapido() {
+/**
+ * Orçamento sem planta: o cliente informa os cômodos (vão × largura) e o sistema calcula tudo pela tabela da fábrica.
+ * Com `existente`, abre um orçamento salvo para editar, mantendo os preços de quando ele foi feito.
+ */
+export function OrcamentoRapido({ existente }: { existente?: OrcamentoCompleto }) {
   const navegar = useNavigate();
   const [sistemas, setSistemas] = useState<Sistema[]>([]);
   const [config, setConfig] = useState<Configuracao | null>(null);
@@ -33,20 +37,41 @@ export function OrcamentoRapido() {
   });
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [atuais, setAtuais] = useState<{ config: Configuracao; sistemas: Sistema[] } | null>(null);
   const pedido = useRef(0);
 
   useEffect(() => {
-    api.get<Sistema[]>("/api/sistemas").then((s) => {
+    Promise.all([api.get<Sistema[]>("/api/sistemas"), api.get<Configuracao>("/api/configuracao")]).then(([s, c]) => {
       const ativos = s.filter((x) => x.ativo);
+      setAtuais({ config: c, sistemas: ativos });
+      if (existente) {
+        const d = existente.dados;
+        setCliente({ cliente: existente.cliente, obra: existente.obra, cidade: existente.cidade, telefone: existente.telefone });
+        setSistemas(sistemasParaEditar(d.sistemas, ativos));
+        setConfig(d.config);
+        setOpcoes(d.opcoes);
+        sequencia = Math.max(sequencia, ...(d.comodos ?? []).map((c) => Number(c.id.replace(/\D/g, "")) || 0));
+        // as medidas vêm do cômodo salvo; se faltarem, do retângulo paginado (largura em x, vão em y)
+        const painel = (id: string) => d.paginacao.paineis.find((p) => p.id === id);
+        const lado = (id: string, eixo: 0 | 1) => {
+          const v = painel(id)?.pontos.map((pt) => pt[eixo]) ?? [0];
+          return Math.round((Math.max(...v) - Math.min(...v)) * 100) / 100;
+        };
+        setLinhas((d.comodos ?? []).map((c) => ({
+          id: c.id, nome: c.nome, vao: texto(c.vao_m ?? lado(c.id, 1)), largura: texto(c.largura_m ?? lado(c.id, 0)),
+          sistema_id: c.sistema_id ?? painel(c.id)?.sistema_id ?? ativos[0]?.id ?? 0,
+        })));
+        return;
+      }
       setSistemas(ativos);
       const padrao = ativos.find((x) => x.altura_cm === 16)?.id ?? ativos[0]?.id ?? 0;
       setLinhas([novaLinha(padrao, "Sala"), novaLinha(padrao, "Cozinha"), novaLinha(padrao, "Quarto")]);
-    });
-    api.get<Configuracao>("/api/configuracao").then((c) => {
       setConfig(c);
       setOpcoes((o) => ({ ...o, margem_pct: c.comercial.margem_padrao }));
     });
-  }, []);
+  }, [existente]);
+
+  const mudouPreco = !!existente && !!atuais && !!config && precosMudaram(config, sistemas, atuais.config, atuais.sistemas);
 
   const validas = linhas.filter((l) => numero(l.vao) > 0.3 && numero(l.largura) > 0.3);
 
@@ -109,9 +134,10 @@ export function OrcamentoRapido() {
         tipo: "rapido", planta: null, comodos, paginacao: paginacao!, sistemas, opcoes,
         itens: calculo!.itens, subtotal: calculo!.subtotal, config: config!,
       };
-      const o = await api.post<OrcamentoCompleto>("/api/orcamentos", {
-        ...cliente, status: "rascunho", area_m2: calculo!.area, total: calculo!.total, dados,
-      });
+      const corpo = { ...cliente, status: existente?.status ?? "rascunho", area_m2: calculo!.area, total: calculo!.total, dados };
+      const o = existente
+        ? await api.put<OrcamentoCompleto>(`/api/orcamentos/${existente.id}`, corpo)
+        : await api.post<OrcamentoCompleto>("/api/orcamentos", corpo);
       navegar(`/orcamentos/${o.id}`);
     } catch (e) {
       setErro((e as Error).message);
@@ -124,13 +150,27 @@ export function OrcamentoRapido() {
     <>
       <header className="topo">
         <div>
-          <h1>Orçamento rápido</h1>
-          <p className="sub">Sem planta: informe os cômodos e o preço sai na hora. O projeto pode ser emitido depois da aprovação.</p>
+          {existente && <p className="migalha">Orçamentos / {numeroOrcamento(existente.numero)}</p>}
+          <h1>{existente ? `Editar orçamento ${numeroOrcamento(existente.numero)}` : "Orçamento rápido"}</h1>
+          <p className="sub">
+            {existente
+              ? "Altere o cliente, os cômodos ou as condições. O número e a data do orçamento continuam os mesmos."
+              : "Sem planta: informe os cômodos e o preço sai na hora. O projeto pode ser emitido depois da aprovação."}
+          </p>
         </div>
-        <TipoOrcamento />
+        {!existente && <TipoOrcamento />}
       </header>
 
       {erro && <p className="erro bloco-erro">{erro}</p>}
+      {mudouPreco && (
+        <div className="aviso linha-aviso">
+          <span>Os preços da fábrica mudaram desde este orçamento. Ele continua com os preços de quando foi feito.</span>
+          <button type="button" className="pequeno" onClick={() => {
+            setConfig(atuais!.config);
+            setSistemas(atualizarPrecos(sistemas, atuais!.sistemas));
+          }}>Usar preços atuais</button>
+        </div>
+      )}
 
       <section className="bloco formulario">
         <h2>Cliente</h2>
@@ -191,7 +231,7 @@ export function OrcamentoRapido() {
       <footer className="rodape-acoes">
         <button type="button" onClick={() => navegar(-1)}>Voltar</button>
         <button type="button" className="primario" disabled={desatualizado || salvando} onClick={salvar}>
-          {salvando ? "Salvando…" : "Salvar orçamento"}
+          {salvando ? "Salvando…" : existente ? "Salvar alterações" : "Salvar orçamento"}
         </button>
       </footer>
     </>

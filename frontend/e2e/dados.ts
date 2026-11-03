@@ -38,13 +38,34 @@ export async function orcamentoRapido(
     data: {
       cliente, obra: "Sobrado", cidade, telefone: "(16) 99812-4410", status: "rascunho", area_m2: calculo.area, total: calculo.total,
       dados: {
-        tipo: "rapido", planta: null, comodos: paineis.map((p) => ({ id: p.id, nome: p.nome })), paginacao, sistemas: [sistema],
+        tipo: "rapido", planta: null, paginacao, sistemas: [sistema],
+        comodos: comodos.map(([nome, vao, larg], i) => ({ id: `C${i + 1}`, nome, vao_m: vao, largura_m: larg, sistema_id: sistema.id })),
         opcoes, itens: calculo.itens, subtotal: calculo.subtotal, config,
       },
     },
   }));
   if (aprovar) await json(api.patch(`/api/orcamentos/${o.id}/status`, { headers: h, data: { status: "aprovado" } }));
   return o;
+}
+
+/** Orçamento pela planta de exemplo com as primeiras `n` lajes, no formato que a tela salva. */
+export async function orcamentoPlanta(api: APIRequestContext, token: string, cliente: string, n = 2): Promise<{ id: number }> {
+  const h = { Authorization: `Bearer ${token}` };
+  const sistema = (await json<any[]>(api.get("/api/sistemas", { headers: h })))[1];
+  const planta = await json(api.get("/api/projeto/exemplo", { headers: h }));
+  const paineis = planta.ambientes.slice(0, n).map((a: any) => ({ id: a.id, nome: a.nome, pontos: a.pontos, sistema_id: sistema.id, direcao: "auto" }));
+  const paginacao = await json(api.post("/api/projeto/paginar", { headers: h, data: { paineis } }));
+  const config = await json(api.get("/api/configuracao", { headers: h }));
+  const opcoes = { incluir_concreto: false, incluir_tela: true, incluir_escoras: true, distancia_km: 0,
+    margem_pct: config.comercial.margem_padrao, desconto_pct: 0 };
+  const calculo = montarItens(paginacao, [sistema], config, opcoes);
+  return json(api.post("/api/orcamentos", {
+    headers: h,
+    data: {
+      cliente, obra: "Casa térrea", cidade: "Franca - SP", telefone: "", status: "rascunho", area_m2: calculo.area, total: calculo.total,
+      dados: { tipo: "planta", planta, paginacao, sistemas: [sistema], opcoes, itens: calculo.itens, subtotal: calculo.subtotal, config },
+    },
+  }));
 }
 
 /**

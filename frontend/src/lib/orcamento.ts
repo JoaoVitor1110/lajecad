@@ -47,3 +47,28 @@ export function montarItens(
   const total = r2(subtotal * (1 + opcoes.margem_pct / 100) * (1 - opcoes.desconto_pct / 100));
   return { itens, subtotal, total, area: r2(area) };
 }
+
+/**
+ * Sistemas para editar um orçamento salvo: os do orçamento com os preços de quando foi feito, mais os sistemas ativos
+ * hoje que ele não usava (para cômodos novos).
+ */
+export function sistemasParaEditar(doOrcamento: Sistema[], ativos: Sistema[]): Sistema[] {
+  const usados = new Set(doOrcamento.map((s) => s.id));
+  return [...doOrcamento, ...ativos.filter((s) => !usados.has(s.id))];
+}
+
+/** Os preços mudaram desde o orçamento? (compara a configuração e os sistemas que ele usa) */
+export function precosMudaram(config: Configuracao, sistemas: Sistema[], configAtual: Configuracao, ativos: Sistema[]): boolean {
+  if (JSON.stringify(config.precos) !== JSON.stringify(configAtual.precos)) return true;
+  const atual = new Map(ativos.map((s) => [s.id, s]));
+  return sistemas.some((s) => {
+    const a = atual.get(s.id);
+    return !!a && (a.preco_vigota_m !== s.preco_vigota_m || a.preco_bloco_un !== s.preco_bloco_un);
+  });
+}
+
+/** Troca os preços pelos de hoje; sistema que não existe mais fica com o preço que tinha. */
+export function atualizarPrecos(sistemas: Sistema[], ativos: Sistema[]): Sistema[] {
+  const atual = new Map(ativos.map((s) => [s.id, s]));
+  return sistemasParaEditar(sistemas.map((s) => atual.get(s.id) ?? s), ativos);
+}
