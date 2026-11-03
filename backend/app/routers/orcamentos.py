@@ -1,13 +1,14 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..auth import Sessao, exigir, sessao_empresa
 from ..clientes import vincular
+from ..dinheiro import arredondar
 from ..historico import STATUS_ORCAMENTO, diferencas, frase_mudancas, moeda, registrar
 from ..db import get_db
 from ..models import Orcamento, Projeto, Usuario, agora
@@ -34,6 +35,11 @@ class OrcamentoEntrada(BaseModel):
     total: float = 0
     dados: dict = {}
     cliente_id: int | None = None  # escolhido na lista; sem ele, acha ou cria pelo nome e telefone
+
+    @field_validator("total")
+    @classmethod
+    def _centavos(cls, v: float) -> float:
+        return arredondar(v)
 
 
 class StatusEntrada(BaseModel):

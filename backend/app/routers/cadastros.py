@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
 from ..auth import Sessao, exigir, sessao_empresa
+from ..dinheiro import arredondar
 from ..historico import diferencas, moeda, registrar
 from ..db import get_db
 from ..models import Configuracao, Empresa, SistemaLaje
@@ -25,6 +26,11 @@ class SistemaEntrada(BaseModel):
     peso_vigota_kg_m: float = 10.5
     peso_bloco_kg: float = 0.35
     ativo: int = 1
+
+    @field_validator("preco_vigota_m", "preco_bloco_un")
+    @classmethod
+    def _preco(cls, v: float) -> float:
+        return arredondar(v, 4)
 
 
 def _dict(s: SistemaLaje) -> dict:

@@ -1,6 +1,17 @@
 import type { Configuracao, ItemOrcamento, OpcoesOrcamento, Paginacao, Sistema } from "./tipos";
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
+/**
+ * Arredonda para centavos como no caixa (meio centavo sobe, longe do zero). `Math.round(v * 100) / 100` erra porque
+ * 1,005 × 100 dá 100,4999… em ponto flutuante; aqui o ruído sai com 15 algarismos e a vírgula anda como texto.
+ */
+export function centavos(v: number): number {
+  if (!Number.isFinite(v) || Math.abs(v) < 0.005) return 0;
+  const limpo = Number(Math.abs(v).toPrecision(15));
+  const texto = String(limpo);
+  if (texto.includes("e")) return Math.sign(v) * Math.round(limpo * 100) / 100; // fora da faixa de dinheiro
+  return Math.sign(v) * Number(`${Math.round(Number(`${texto}e2`))}e-2`);
+}
+const r2 = centavos;
 
 function item(descricao: string, quantidade: number, unidade: string, preco: number): ItemOrcamento {
   return { descricao, quantidade: r2(quantidade), unidade, preco, total: r2(quantidade * preco) };

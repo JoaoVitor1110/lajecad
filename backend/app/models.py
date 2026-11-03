@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from datetime import date
 
-from sqlalchemy import (JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String,
+from sqlalchemy import (JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, Numeric, String,
                         UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -77,8 +77,9 @@ class SistemaLaje(Base):
     comp_bloco_m: Mapped[float] = mapped_column(Float)  # comprimento de cada bloco ao longo da vigota
     consumo_concreto_m3m2: Mapped[float] = mapped_column(Float)
     vao_max_m: Mapped[float] = mapped_column(Float)  # vão máximo pela tabela da fábrica
-    preco_vigota_m: Mapped[float] = mapped_column(Float)
-    preco_bloco_un: Mapped[float] = mapped_column(Float)
+    # dinheiro em decimal exato; asdecimal=False para a API continuar devolvendo número comum
+    preco_vigota_m: Mapped[float] = mapped_column(Numeric(12, 4, asdecimal=False))
+    preco_bloco_un: Mapped[float] = mapped_column(Numeric(12, 4, asdecimal=False))
     peso_vigota_kg_m: Mapped[float] = mapped_column(Float, default=10.0)  # para o peso da carga
     peso_bloco_kg: Mapped[float] = mapped_column(Float, default=0.3)
     ativo: Mapped[int] = mapped_column(Integer, default=1)
@@ -132,7 +133,7 @@ class Orcamento(Base):
     telefone: Mapped[str] = mapped_column(String(40), default="")
     status: Mapped[str] = mapped_column(String(20), default="rascunho")
     area_m2: Mapped[float] = mapped_column(Float, default=0)
-    total: Mapped[float] = mapped_column(Float, default=0)
+    total: Mapped[float] = mapped_column(Numeric(14, 2, asdecimal=False), default=0)
     dados: Mapped[dict] = mapped_column(JSON, default=dict)  # paineis, paginação, itens e preços
     resumo: Mapped[dict] = mapped_column(JSON, default=dict)  # sistemas, m², vigotas e avisos (para o painel)
     status_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)  # última mudança de status

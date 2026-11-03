@@ -4,6 +4,7 @@
  */
 import { expect, test, type Browser, type BrowserContextOptions } from "@playwright/test";
 import { CELULAR, COMPUTADOR, fabricaComDados, larguraDaPagina, orcamentoRapido, paginaLogada } from "./dados";
+import { centavos } from "../src/lib/orcamento";
 
 let token = "";
 let base = "";
@@ -147,4 +148,16 @@ test("cancelar entrega pede confirmação", async ({ browser }) => {
   await p.getByRole("button", { name: "Voltar" }).click();
   await expect(p.locator(".acoes .selo")).toHaveText("Programada");
   await p.context().close();
+});
+
+test("dinheiro: arredondamento de centavos é o de caixa (meio centavo sobe)", () => {
+  // bug: Math.round(v * 100) / 100 arredondava R$ 1,005 para R$ 1,00 (1,005 × 100 dá 100,4999… em ponto flutuante),
+  // e uma linha de 2,5 m × R$ 0,41 saía um centavo a menos
+  expect(centavos(1.005)).toBe(1.01);
+  expect(centavos(2.5 * 0.41)).toBe(1.03);
+  expect(centavos(0.1 + 0.2)).toBe(0.3);
+  expect(centavos(1234.565)).toBe(1234.57);
+  expect(centavos(-1.005)).toBe(-1.01);
+  expect(centavos(19.999)).toBe(20);
+  expect(centavos(0)).toBe(0);
 });
