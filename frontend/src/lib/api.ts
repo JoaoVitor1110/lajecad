@@ -51,10 +51,24 @@ async function requisicao<T>(metodo: string, caminho: string, corpo?: unknown): 
   return resp.json() as Promise<T>;
 }
 
+/** Baixa um arquivo de uma rota que exige login (um link comum não leva o token). */
+async function baixar(caminho: string, nome: string): Promise<void> {
+  const token = lerToken();
+  const resp = await fetch(caminho, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!resp.ok) throw new ErroApi(resp.status, `Erro ${resp.status} ao baixar o arquivo`);
+  const url = URL.createObjectURL(await resp.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export const api = {
   get: <T>(c: string) => requisicao<T>("GET", c),
   post: <T>(c: string, corpo?: unknown) => requisicao<T>("POST", c, corpo),
   put: <T>(c: string, corpo?: unknown) => requisicao<T>("PUT", c, corpo),
   patch: <T>(c: string, corpo?: unknown) => requisicao<T>("PATCH", c, corpo),
   del: <T>(c: string) => requisicao<T>("DELETE", c),
+  baixar,
 };

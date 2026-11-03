@@ -12,6 +12,8 @@ os.environ["ADMIN_EMAIL"] = "suporte@lajecad.com.br"
 os.environ["ADMIN_PASSWORD"] = "senha-do-suporte"
 os.environ["SECRET_KEY"] = "chave-de-teste"
 os.environ["PERMITIR_CADASTRO"] = "true"
+os.environ["BACKUP_AUTOMATICO"] = "false"
+os.environ["BACKUP_DIR"] = tempfile.mkdtemp()
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

@@ -5,7 +5,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import models  # noqa: F401  (registra as tabelas)
-from .config import APP_NAME, STATIC_DIR
+from .backup import iniciar_agendador
+from .config import APP_NAME, BACKUP_AUTOMATICO, STATIC_DIR
 from .db import SessionLocal
 from .migracoes import migrar
 from .routers import admin, auth, cadastros, empresa, logistica, orcamentos, painel, projeto, projetos, usuarios
@@ -17,6 +18,8 @@ async def lifespan(_app: FastAPI):
     migrar()
     with SessionLocal() as db:
         garantir_superadmin(db)
+    if BACKUP_AUTOMATICO:
+        iniciar_agendador()
     yield
 
 

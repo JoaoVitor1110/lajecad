@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { LinkGerado } from "../components/LinkGerado";
 import { api } from "../lib/api";
-import { data, PLANO_ROTULO } from "../lib/formato";
+import { data, dataHora, PLANO_ROTULO } from "../lib/formato";
 import { useSessao } from "../lib/sessao";
 import type { EmpresaResumo, Perfil, Plano } from "../lib/tipos";
 
@@ -143,6 +143,87 @@ export function Empresas() {
           </div>
         )}
       </section>
+      <Backups />
     </>
+  );
+}
+
+interface Backup {
+  nome: string;
+  tamanho: number;
+  criado_em: string;
+}
+
+const tamanho = (bytes: number) =>
+  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
+
+/** Cópias do banco inteiro: as automáticas (uma por dia) e o botão para fazer uma agora e baixar. */
+function Backups() {
+  const [info, setInfo] = useState<{ automatico: boolean; dias: number; arquivos: Backup[] } | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState("");
+
+  const carregar = () => api.get<typeof info>("/api/admin/backups").then(setInfo).catch((e) => setErro(e.message));
+  useEffect(() => {
+    carregar();
+  }, []);
+
+  async function baixar(nome: string) {
+    setErro("");
+    try {
+      await api.baixar(`/api/admin/backups/${nome}`, nome);
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  }
+
+  async function fazerAgora() {
+    setOcupado(true);
+    setErro("");
+    try {
+      const novo = await api.post<Backup>("/api/admin/backups");
+      await carregar();
+      await baixar(novo.nome);
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <section className="bloco" id="backups">
+      <div className="filtros">
+        <div>
+          <h2>Backups do banco</h2>
+          <p className="sub">
+            {info?.automatico
+              ? `Uma cópia automática por dia, guardando as últimas ${info.dias}. Baixe uma de vez em quando e guarde fora do servidor.`
+              : "Cópia automática desligada (BACKUP_AUTOMATICO=false)."}
+          </p>
+        </div>
+        <button className="primario" disabled={ocupado} onClick={fazerAgora}>{ocupado ? "Gerando…" : "Fazer backup agora e baixar"}</button>
+      </div>
+      {erro && <p className="erro">{erro}</p>}
+      {info && info.arquivos.length === 0 ? (
+        <p className="vazio-mini">Nenhuma cópia ainda.</p>
+      ) : (
+        <div className="tabela-rolagem">
+          <table className="tabela compacta">
+            <thead><tr><th>Cópia</th><th>Feita em</th><th className="dir">Tamanho</th><th /></tr></thead>
+            <tbody>
+              {info?.arquivos.map((b) => (
+                <tr key={b.nome}>
+                  <td className="num">{b.nome}</td>
+                  <td>{dataHora(b.criado_em)}</td>
+                  <td className="dir num">{tamanho(b.tamanho)}</td>
+                  <td className="dir"><button className="pequeno" onClick={() => baixar(b.nome)}>Baixar</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }

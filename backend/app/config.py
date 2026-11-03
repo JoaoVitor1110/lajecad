@@ -39,3 +39,8 @@ STATIC_DIR = Path(os.getenv("STATIC_DIR", BASE_DIR.parent / "static"))
 SAMPLES_DIR = BASE_DIR / "samples"
 
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "30"))
+
+# cópia diária automática do banco (um .zip por dia, guarda os últimos BACKUP_DIAS); em Docker, monte um volume
+BACKUP_DIR = Path(os.getenv("BACKUP_DIR", BASE_DIR.parent / "backups"))
+BACKUP_DIAS = int(os.getenv("BACKUP_DIAS", "14"))
+BACKUP_AUTOMATICO = _sim("BACKUP_AUTOMATICO", "true")

@@ -3,11 +3,15 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from .. import backup
 from ..auth import Sessao, criar_token, exigir_superadmin
+from ..config import BACKUP_AUTOMATICO, BACKUP_DIAS, BACKUP_DIR
 from ..contas import convidar
 from ..db import get_db
 from ..models import Empresa, Orcamento, Usuario
@@ -80,3 +84,25 @@ def acessar(empresa_id: int, sessao: Sessao = Depends(exigir_superadmin), db: Se
 @router.post("/sair-da-empresa")
 def sair(sessao: Sessao = Depends(exigir_superadmin), db: Session = Depends(get_db)):
     return {"token": criar_token(sessao.usuario), **perfil(sessao.usuario, db)}
+
+
+# --- backups do banco inteiro (todas as fábricas): só o administrador do LajeCAD ---
+
+@router.get("/backups")
+def listar_backups(_: Sessao = Depends(exigir_superadmin)):
+    return {"automatico": BACKUP_AUTOMATICO, "dias": BACKUP_DIAS, "arquivos": backup.listar(BACKUP_DIR)}
+
+
+@router.post("/backups")
+async def novo_backup(_: Sessao = Depends(exigir_superadmin)):
+    caminho = await run_in_threadpool(backup.fazer_backup, BACKUP_DIR)
+    return next(a for a in backup.listar(BACKUP_DIR) if a["nome"] == caminho.name)
+
+
+@router.get("/backups/{nome}")
+def baixar_backup(nome: str, _: Sessao = Depends(exigir_superadmin)):
+    # só nomes no formato gerado pelo próprio app: nada de caminhos vindos da tela
+    caminho = BACKUP_DIR / nome
+    if not backup.NOME_ARQUIVO.match(nome) or not caminho.is_file():
+        raise HTTPException(404, "Backup não encontrado.")
+    return FileResponse(caminho, media_type="application/zip", filename=nome)

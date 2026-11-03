@@ -68,6 +68,11 @@ export async function fabricaComDados(api: APIRequestContext): Promise<string> {
   return token;
 }
 
+/** Token do administrador do LajeCAD (o servidor dos testes sobe com este login). */
+export async function tokenAdmin(api: APIRequestContext): Promise<string> {
+  return (await json(api.post("/api/auth/login", { data: { email: "suporte@lajecad.com.br", senha: "senha-do-suporte" } }))).token;
+}
+
 /** Abre uma página já logada com o token (o app guarda a sessão em localStorage). */
 export async function paginaLogada(browser: Browser, token: string, opcoes: BrowserContextOptions): Promise<Page> {
   const contexto = await browser.newContext(opcoes);

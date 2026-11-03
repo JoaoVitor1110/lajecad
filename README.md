@@ -120,7 +120,9 @@ Os limites ficam em `backend/app/auth.py` (`LIMITE_USUARIOS` e `LIMITE_PROJETOS_
    - Clique em **Implantar**.
 3. Abra o domínio e entre com o e-mail e a senha do passo 2. Você cai em *Empresas*: crie a primeira fábrica e mande o
    link de convite para o dono.
-4. **Backup:** no serviço `db`, configure **Backups** para um armazenamento externo (S3, Backblaze B2 ou Cloudflare R2).
+4. **Volume dos backups:** no serviço `app`, em **Avançado › Montagens**, adicione um **Volume** com caminho de montagem
+   `/app/backups`. Sem ele, as cópias diárias somem a cada deploy.
+5. **Backup fora da VPS:** veja [Backup e restauração](#backup-e-restauração). Faça antes do primeiro cliente.
 
 As migrações do banco rodam sozinhas a cada inicialização. Quem já tinha implantado a versão de uma fábrica só não
 perde nada: os dados antigos passam para a empresa *Minha fábrica*, que você acessa por *Empresas* para convidar o dono.
@@ -130,6 +132,32 @@ todas as sessões.
 
 **Segurança da VPS:** o painel do Easypanel também deve ficar atrás de um domínio com HTTPS e senha forte, em vez de
 `http://IP:3000`.
+
+## Backup e restauração
+
+São três camadas, porque cada uma protege de uma coisa:
+
+1. **Cópia diária automática** (o próprio LajeCAD): todo dia grava um `.zip` com o banco inteiro em `/app/backups` e
+   guarda os últimos 14 (`BACKUP_DIAS`). Protege de exclusão por engano e de atualização que dê errado, mas fica na
+   mesma VPS.
+2. **Baixar uma cópia:** em *Empresas (admin) › Backups do banco*, **Fazer backup agora e baixar**. Guarde fora do
+   servidor (Google Drive, por exemplo) de vez em quando, e sempre antes de mexer na VPS.
+3. **Backup do Easypanel para fora da VPS** (protege da perda do disco): em **Configurações › Servidor › Storage
+   Providers**, cadastre um armazenamento compatível com S3 (AWS S3, Backblaze B2, Cloudflare R2), com permissão de
+   listar, ler, gravar e apagar. Depois, no serviço `db`, em **Backups**, escolha esse destino, um caminho só dele (ex.:
+   `lajecad/db`) e a frequência diária. Documentação: [backups de banco](https://easypanel.io/docs/database-backups) e
+   [S3](https://easypanel.io/docs/storage-providers/s3).
+
+**Restaurar uma cópia do LajeCAD** (o `.zip` das camadas 1 e 2), pelo console do serviço `app` no Easypanel:
+
+```sh
+python -m app.backup restaurar /app/backups/lajecad-AAAAMMDD-HHMMSS.zip                        # banco vazio
+python -m app.backup restaurar /app/backups/lajecad-AAAAMMDD-HHMMSS.zip --apagar-dados-atuais  # troca o que existe
+```
+
+A restauração recria o banco na versão em que a cópia foi feita, carrega os dados e atualiza para a versão atual. Para
+gerar uma cópia pelo console: `python -m app.backup exportar /app/backups/manual.zip`. O arquivo tem uma tabela por
+arquivo, uma linha JSON por registro, então também dá para abrir e conferir.
 
 ## Rodar no computador
 

@@ -23,8 +23,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app ./app
 COPY --from=web /web/dist ./static
 COPY --from=dwg /usr/local/bin/lajecad-dwg2dxf /usr/local/bin/lajecad-dwg2dxf
-RUN useradd --create-home appuser
+RUN useradd --create-home appuser && mkdir -p /app/backups && chown appuser /app/backups
 USER appuser
+# cópias diárias do banco: monte um volume do Easypanel em /app/backups para elas sobreviverem ao deploy
+ENV BACKUP_DIR=/app/backups
 # porta interna do contêiner; mude com a variável PORT se precisar (o domínio no Easypanel aponta para ela)
 ENV PORT=8000
 EXPOSE 8000
