@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 
 const porta = process.argv[2] ?? "8765";
 const backend = resolve(import.meta.dirname, "../../backend");
@@ -11,12 +11,15 @@ const python =
   [join(backend, ".venv/bin/python"), join(backend, ".venv/Scripts/python.exe")].find(existsSync) ??
   "python3";
 const pasta = mkdtempSync(join(tmpdir(), "lajecad-e2e-"));
+// conversor de DWG compilado no repositório (cargo build --release em tools/dwg2dxf), se existir
+const conversor = resolve(import.meta.dirname, "../../tools/dwg2dxf/target/release");
 
 const servidor = spawn(python, ["-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", porta], {
   cwd: backend,
   stdio: "inherit",
   env: {
     ...process.env,
+    PATH: [conversor, process.env.PATH].join(delimiter),
     DATABASE_URL: `sqlite:///${join(pasta, "e2e.db")}`,
     SECRET_KEY: "chave-dos-testes-e2e",
     ADMIN_EMAIL: "suporte@lajecad.com.br",

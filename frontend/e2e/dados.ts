@@ -1,4 +1,6 @@
 import type { APIRequestContext, Browser, BrowserContextOptions, Page } from "@playwright/test";
+import { existsSync } from "node:fs";
+import { delimiter, join, resolve } from "node:path";
 import { montarItens } from "../src/lib/orcamento";
 
 export const CELULAR: BrowserContextOptions = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
@@ -116,3 +118,10 @@ export async function paginaLogada(browser: Browser, token: string, opcoes: Brow
 
 /** Largura total da página: maior que a tela significa rolagem lateral. */
 export const larguraDaPagina = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth);
+
+/** O conversor de DWG está disponível para o servidor dos testes? (no PATH ou compilado em tools/dwg2dxf) */
+export function temConversorDwg(): boolean {
+  const nomes = process.platform === "win32" ? ["lajecad-dwg2dxf.exe"] : ["lajecad-dwg2dxf"];
+  const pastas = [resolve(import.meta.dirname, "../../tools/dwg2dxf/target/release"), ...(process.env.PATH ?? "").split(delimiter)];
+  return pastas.some((p) => nomes.some((n) => existsSync(join(p, n))));
+}

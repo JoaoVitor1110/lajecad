@@ -3,8 +3,9 @@
  * (Bugs corrigidos ficam em regressao.spec.ts.)
  */
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { expect, test, type Browser, type BrowserContextOptions } from "@playwright/test";
-import { COMPUTADOR, fabricaComDados, orcamentoPlanta, orcamentoRapido, paginaLogada, tokenAdmin } from "./dados";
+import { COMPUTADOR, fabricaComDados, orcamentoPlanta, orcamentoRapido, paginaLogada, temConversorDwg, tokenAdmin } from "./dados";
 
 let dono = "";
 let admin = "";
@@ -253,5 +254,31 @@ test("configurações: item novo no catálogo aparece como pergunta no orçament
   await p.getByLabel("Vão de Sala").fill("4");
   await p.getByLabel("Largura de Sala").fill("5");
   await expect(p.getByRole("checkbox", { name: "Vai impermeabilizar a laje?" })).toBeVisible();
+  await p.context().close();
+});
+
+test("orçamento pela planta em DWG: envia o arquivo, acha os ambientes e salva", async ({ browser, playwright }) => {
+  test.skip(!temConversorDwg(), "conversor de DWG não compilado (cargo build --release em tools/dwg2dxf)");
+  const api = await apiDo(playwright, dono);
+  const p = await abrir(browser, dono);
+  await p.goto("/orcamentos/novo");
+  await p.locator("#cli-nome").fill("Cliente DWG");
+  await p.getByRole("button", { name: "Continuar" }).click();
+  await p.setInputFiles("#arquivo-dxf", resolve(import.meta.dirname, "../../backend/tests/fixtures/casa_exemplo.dwg"));
+  await expect(p.getByText("5 ambientes encontrados")).toBeVisible({ timeout: 30_000 });
+  await p.getByRole("button", { name: "Continuar" }).click();
+  const lista = p.locator(".lista-ambientes");
+  for (const nome of ["SALA", "COZINHA", "BANHEIRO", "QUARTO 1", "QUARTO 2"]) await expect(lista.getByText(nome, { exact: true })).toBeVisible();
+  await p.getByRole("button", { name: "Marcar todos" }).click();
+  await p.getByRole("button", { name: /Paginar 5 lajes/ }).click();
+  await p.getByRole("button", { name: "Ver orçamento" }).click();
+  await p.getByRole("button", { name: "Salvar orçamento" }).click();
+  await expect(p).toHaveURL(/\/orcamentos\/\d+$/);
+  const o = await (await api.get(`/api/orcamentos/${p.url().split("/").pop()}`)).json();
+  expect(o.dados.tipo).toBe("planta");
+  expect(o.dados.planta.ambientes).toHaveLength(5);
+  expect(o.area_m2).toBeGreaterThan(90);
+  await expect(p.locator(".proposta .planta svg")).toBeVisible(); // a proposta desenha a planta
+  await api.dispose();
   await p.context().close();
 });
