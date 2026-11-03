@@ -217,7 +217,7 @@ export function NovoOrcamento({ existente }: { existente?: OrcamentoCompleto }) 
 
       {etapa === 3 && planta && paginacao && <EtapaPaginacao planta={planta} paginacao={paginacao} sistemas={sistemas} />}
 
-      {etapa === 4 && calculo && <CondicoesOrcamento opcoes={opcoes} setOpcoes={setOpcoes} calculo={calculo} />}
+      {etapa === 4 && calculo && <CondicoesOrcamento opcoes={opcoes} setOpcoes={setOpcoes} calculo={calculo} catalogo={config?.adicionais ?? []} />}
 
       <footer className="rodape-acoes">
         <button type="button" disabled={etapa === 0 || ocupado} onClick={() => setEtapa(etapa - 1)}>Voltar</button>

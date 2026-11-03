@@ -233,7 +233,7 @@ export function OrcamentoRapido({ existente }: { existente?: OrcamentoCompleto }
         {avisos.length > 0 && <div className="avisos">{avisos.map((a) => <p key={a} className="aviso">{a}</p>)}</div>}
       </section>
 
-      {calculo && <CondicoesOrcamento opcoes={opcoes} setOpcoes={setOpcoes} calculo={calculo} />}
+      {calculo && <CondicoesOrcamento opcoes={opcoes} setOpcoes={setOpcoes} calculo={calculo} catalogo={config?.adicionais ?? []} />}
 
       <footer className="rodape-acoes">
         <button type="button" onClick={() => navegar(-1)}>Voltar</button>

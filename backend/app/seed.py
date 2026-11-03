@@ -58,7 +58,22 @@ CONFIG_PADRAO = {
         "condicoes": "50% na aprovação e 50% na entrega. Frete incluso até a obra.",
         "observacoes": "Projeto de paginação sujeito à conferência do engenheiro responsável. Não inclui montagem.",
     },
+    # itens que o vendedor pode acrescentar ao orçamento; preços de exemplo, cada fábrica ajusta em Configurações.
+    # calculo "manual": o vendedor digita a quantidade; "por_m2": quantidade = área das lajes × fator
+    "adicionais": [
+        {"id": "viga", "nome": "Viga de sustentação (concreto armado)", "unidade": "m", "preco": 95.00,
+         "pergunta": "Vai ter viga de sustentação?", "calculo": "manual", "fator": 1.0, "ativo": True},
+        {"id": "ferragem", "nome": "Ferragem adicional (armadura negativa)", "unidade": "kg", "preco": 9.50,
+         "pergunta": "Vai precisar de ferragem adicional?", "calculo": "manual", "fator": 1.0, "ativo": True},
+        {"id": "lajota", "nome": "Lajota cerâmica avulsa", "unidade": "un", "preco": 1.40,
+         "pergunta": "Vai levar lajota avulsa?", "calculo": "manual", "fator": 1.0, "ativo": True},
+        {"id": "cinta", "nome": "Cinta de amarração", "unidade": "m", "preco": 38.00,
+         "pergunta": "Vai ter cinta de amarração?", "calculo": "manual", "fator": 1.0, "ativo": True},
+        {"id": "montagem", "nome": "Montagem da laje (mão de obra)", "unidade": "m²", "preco": 18.00,
+         "pergunta": "Incluir a montagem da laje?", "calculo": "por_m2", "fator": 1.0, "ativo": True},
+    ],
 }
+
 
 
 def provisionar_empresa(db: Session, nome: str, cnpj: str = "", plano: str = "basico") -> Empresa:

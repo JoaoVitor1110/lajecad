@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { useSessao } from "../lib/sessao";
-import type { Configuracao } from "../lib/tipos";
+import type { Configuracao, ItemCatalogo } from "../lib/tipos";
 import { BotaoConfirmar } from "../components/BotaoConfirmar";
 
-type Secao = Exclude<keyof Configuracao, "logo_url">;
+type Secao = Exclude<keyof Configuracao, "logo_url" | "adicionais">;
 
 const ROTULOS: Record<Secao, { titulo: string; campos: Record<string, string> }> = {
   fabrica: {
@@ -100,7 +100,55 @@ export function Configuracoes() {
           </div>
         </section>
       ))}
+      <BlocoAdicionais itens={cfg.adicionais ?? []} pode={pode} aoMudar={(adicionais) => { setCfg({ ...cfg, adicionais }); setMsg(""); }} />
+      {pode && <footer className="rodape-acoes"><span /><button className="primario">Salvar configurações</button></footer>}
     </form>
+  );
+}
+
+const novoItem = (): ItemCatalogo => ({
+  id: `item-${Date.now().toString(36)}`, nome: "", unidade: "un", preco: 0, pergunta: "", calculo: "manual", fator: 1, ativo: true,
+});
+
+/** Catálogo de itens que o vendedor pode acrescentar ao orçamento, com a pergunta que aparece para ele. */
+function BlocoAdicionais({ itens, pode, aoMudar }: { itens: ItemCatalogo[]; pode: boolean; aoMudar: (i: ItemCatalogo[]) => void }) {
+  const mudar = (id: string, campo: keyof ItemCatalogo, valor: string | number | boolean) =>
+    aoMudar(itens.map((i) => (i.id === id ? { ...i, [campo]: valor } : i)));
+  return (
+    <section className="bloco" id="adicionais">
+      <h2>Itens adicionais do orçamento</h2>
+      <p className="sub">
+        Lajota, ferragem, viga, montagem... Aparecem no orçamento como pergunta (ex.: "Vai ter viga de sustentação?").
+        Em "por m²" a quantidade é a área das lajes × o fator; em "manual" o vendedor digita.
+      </p>
+      <div className="tabela-rolagem">
+        <table className="tabela editavel tabela-adicionais">
+          <thead>
+            <tr><th>Item (como sai na proposta)</th><th>Pergunta para o vendedor</th><th>Un.</th><th>Preço (R$)</th><th>Quantidade</th><th>Fator</th><th>Ativo</th><th /></tr>
+          </thead>
+          <tbody>
+            {itens.map((i) => (
+              <tr key={i.id} className={i.ativo ? "" : "inativo"}>
+                <td><input aria-label="Nome do item" readOnly={!pode} value={i.nome} onChange={(e) => mudar(i.id, "nome", e.target.value)} placeholder="Ex.: Viga de sustentação" /></td>
+                <td><input aria-label="Pergunta" readOnly={!pode} value={i.pergunta} onChange={(e) => mudar(i.id, "pergunta", e.target.value)} placeholder="Ex.: Vai ter viga?" /></td>
+                <td><input aria-label="Unidade" readOnly={!pode} className="curto" value={i.unidade} onChange={(e) => mudar(i.id, "unidade", e.target.value)} /></td>
+                <td><input aria-label="Preço" readOnly={!pode} type="number" step="any" min={0} className="num curto" value={i.preco} onChange={(e) => mudar(i.id, "preco", Number(e.target.value))} /></td>
+                <td>
+                  <select aria-label="Quantidade" disabled={!pode} value={i.calculo} onChange={(e) => mudar(i.id, "calculo", e.target.value)}>
+                    <option value="manual">Manual</option>
+                    <option value="por_m2">Por m² de laje</option>
+                  </select>
+                </td>
+                <td><input aria-label="Fator" readOnly={!pode} type="number" step="any" min={0} className="num curto" disabled={i.calculo !== "por_m2"} value={i.fator} onChange={(e) => mudar(i.id, "fator", Number(e.target.value))} /></td>
+                <td><input aria-label="Ativo" type="checkbox" disabled={!pode} checked={i.ativo} onChange={(e) => mudar(i.id, "ativo", e.target.checked)} /></td>
+                <td>{pode && <BotaoConfirmar pequeno rotulo="Remover" pergunta={`Remover ${i.nome || "este item"}?`} confirmar="Sim, remover" aoConfirmar={() => aoMudar(itens.filter((x) => x.id !== i.id))} />}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {pode && <div className="linha-opcoes"><button type="button" onClick={() => aoMudar([...itens, novoItem()])}>Adicionar item</button></div>}
+    </section>
   );
 }
 

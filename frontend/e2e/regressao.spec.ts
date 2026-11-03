@@ -161,3 +161,16 @@ test("dinheiro: arredondamento de centavos é o de caixa (meio centavo sobe)", (
   expect(centavos(19.999)).toBe(20);
   expect(centavos(0)).toBe(0);
 });
+
+test("celular: orçamento com adicionais e item avulso não cria rolagem lateral", async ({ browser }) => {
+  // bug: a tabela de itens avulsos ficava fora da área com rolagem e alargava a página para 574 px no celular
+  const p = await abrir(browser, CELULAR);
+  await p.goto("/orcamentos/rapido");
+  await p.getByLabel("Vão de Sala").fill("4");
+  await p.getByLabel("Largura de Sala").fill("5");
+  await p.getByRole("checkbox", { name: "Vai ter viga de sustentação?" }).check();
+  await p.getByRole("button", { name: "+ Item avulso" }).click();
+  await p.getByLabel("Descrição do item avulso").fill("Ferro 10 mm");
+  expect(await larguraDaPagina(p)).toBeLessThanOrEqual(390);
+  await p.context().close();
+});

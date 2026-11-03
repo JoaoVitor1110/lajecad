@@ -53,6 +53,10 @@ export function montarItens(
   if (opcoes.incluir_tela) itens.push(item("Tela soldada (painel 2,0 × 3,0 m)", tela, "pç", config.precos.tela_painel));
   if (opcoes.incluir_escoras) itens.push(item("Escoras metálicas (locação)", escoras, "un", config.precos.escora_un));
   if (opcoes.distancia_km > 0) itens.push(item("Frete até a obra", opcoes.distancia_km, "km", config.precos.frete_km));
+  for (const a of opcoes.adicionais ?? []) {
+    const quantidade = a.fator !== undefined ? area * a.fator : a.quantidade;
+    if (a.descricao.trim() && quantidade > 0) itens.push(item(a.descricao.trim(), quantidade, a.unidade, a.preco));
+  }
 
   const subtotal = r2(itens.reduce((s, i) => s + i.total, 0));
   const total = r2(subtotal * (1 + opcoes.margem_pct / 100) * (1 - opcoes.desconto_pct / 100));

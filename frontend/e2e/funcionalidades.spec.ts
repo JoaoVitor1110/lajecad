@@ -197,3 +197,61 @@ test("atividade da fábrica não aparece para vendedor", async ({ browser, playw
   await api.dispose();
   await p.context().close();
 });
+
+test("orçamento personalizável: perguntas do catálogo e item avulso entram nos itens e no total", async ({ browser, playwright }) => {
+  const api = await apiDo(playwright, dono);
+  const p = await abrir(browser, dono);
+  await p.goto("/orcamentos/rapido");
+  await p.locator("#r-cliente").fill("Cliente Adicionais");
+  await p.getByLabel("Vão de Sala").fill("4");
+  await p.getByLabel("Largura de Sala").fill("5");
+  for (const n of ["Cozinha", "Quarto"]) await p.getByRole("button", { name: `Remover ${n}` }).click();
+  await expect(p.getByRole("checkbox", { name: "Vai ter viga de sustentação?" })).toBeVisible();
+
+  await p.getByRole("checkbox", { name: "Vai ter viga de sustentação?" }).check();
+  await p.getByLabel("Quantidade de Viga de sustentação (concreto armado)").fill("6");
+  await p.getByRole("checkbox", { name: "Incluir a montagem da laje?" }).check();
+  await expect(p.getByLabel("Quantidade de Montagem da laje (mão de obra)")).toHaveValue("20");
+  // a montagem acompanha a área: o cômodo cresce, a quantidade também
+  await p.getByLabel("Vão de Sala").fill("5");
+  await expect(p.getByLabel("Quantidade de Montagem da laje (mão de obra)")).toHaveValue("25");
+  await p.getByRole("button", { name: "+ Item avulso" }).click();
+  await p.getByLabel("Descrição do item avulso").fill("Ferro 10 mm");
+  await p.getByLabel("Quantidade do item avulso").fill("10");
+  await p.getByLabel("Preço do item avulso").fill("4.5");
+  const itens = p.locator(".grade-orcamento .tabela").first();
+  await expect(itens.getByText("Viga de sustentação (concreto armado)")).toBeVisible();
+  await expect(itens.getByText("Ferro 10 mm")).toBeVisible();
+
+  await p.getByRole("button", { name: "Salvar orçamento" }).click();
+  await expect(p).toHaveURL(/\/orcamentos\/\d+$/);
+  const o = await (await api.get(`/api/orcamentos/${p.url().split("/").pop()}`)).json();
+  const por = Object.fromEntries(o.dados.itens.map((i: any) => [i.descricao, i]));
+  expect(por["Viga de sustentação (concreto armado)"]).toMatchObject({ quantidade: 6, unidade: "m", total: 570 });
+  expect(por["Montagem da laje (mão de obra)"]).toMatchObject({ quantidade: 25, total: 450 });
+  expect(por["Ferro 10 mm"]).toMatchObject({ quantidade: 10, total: 45 });
+  const somaItens = o.dados.itens.reduce((s: number, i: any) => s + i.total, 0);
+  expect(o.dados.subtotal).toBeCloseTo(somaItens, 2);
+  // a proposta impressa mostra os adicionais
+  await expect(p.locator(".proposta").getByText("Viga de sustentação (concreto armado)")).toBeVisible();
+  await api.dispose();
+  await p.context().close();
+});
+
+test("configurações: item novo no catálogo aparece como pergunta no orçamento", async ({ browser }) => {
+  const p = await abrir(browser, dono);
+  await p.goto("/configuracoes");
+  const bloco = p.locator("#adicionais");
+  await bloco.getByRole("button", { name: "Adicionar item" }).click();
+  const linha = bloco.locator("tbody tr").last();
+  await linha.getByLabel("Nome do item").fill("Impermeabilização");
+  await linha.getByLabel("Pergunta").fill("Vai impermeabilizar a laje?");
+  await linha.getByLabel("Preço").fill("12");
+  await p.getByRole("button", { name: "Salvar configurações" }).click();
+  await expect(p.getByText("Configurações salvas.")).toBeVisible();
+  await p.goto("/orcamentos/rapido");
+  await p.getByLabel("Vão de Sala").fill("4");
+  await p.getByLabel("Largura de Sala").fill("5");
+  await expect(p.getByRole("checkbox", { name: "Vai impermeabilizar a laje?" })).toBeVisible();
+  await p.context().close();
+});

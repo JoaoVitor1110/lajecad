@@ -1,12 +1,13 @@
 import { brl, num } from "../lib/formato";
-import type { montarItens } from "../lib/orcamento";
-import type { OpcoesOrcamento } from "../lib/tipos";
+import { centavos, type montarItens } from "../lib/orcamento";
+import type { ItemAdicional, ItemCatalogo, OpcoesOrcamento } from "../lib/tipos";
 
-/** Itens com preço, opções (concreto, tela, escoras, frete, margem, desconto) e total do orçamento. */
-export function CondicoesOrcamento({ opcoes, setOpcoes, calculo }: {
+/** Itens com preço, adicionais, opções (concreto, tela, escoras, frete, margem, desconto) e total do orçamento. */
+export function CondicoesOrcamento({ opcoes, setOpcoes, calculo, catalogo = [] }: {
   opcoes: OpcoesOrcamento;
   setOpcoes: (o: OpcoesOrcamento) => void;
   calculo: ReturnType<typeof montarItens>;
+  catalogo?: ItemCatalogo[];
 }) {
   const numero = (campo: keyof OpcoesOrcamento) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setOpcoes({ ...opcoes, [campo]: Math.max(0, Number(e.target.value) || 0) });
@@ -23,8 +24,8 @@ export function CondicoesOrcamento({ opcoes, setOpcoes, calculo }: {
               <tr><th>Descrição</th><th className="dir">Qtd.</th><th>Un.</th><th className="dir">Preço</th><th className="dir">Total</th></tr>
             </thead>
             <tbody>
-              {calculo.itens.map((i) => (
-                <tr key={i.descricao}>
+              {calculo.itens.map((i, n) => (
+                <tr key={n}>
                   <td>{i.descricao}</td>
                   <td className="dir num">{num(i.quantidade)}</td>
                   <td>{i.unidade}</td>
@@ -35,6 +36,7 @@ export function CondicoesOrcamento({ opcoes, setOpcoes, calculo }: {
             </tbody>
           </table>
         </div>
+        <Adicionais opcoes={opcoes} setOpcoes={setOpcoes} catalogo={catalogo} area={calculo.area} />
       </div>
       <div className="bloco painel-lateral">
         <h2>Condições</h2>
@@ -54,5 +56,86 @@ export function CondicoesOrcamento({ opcoes, setOpcoes, calculo }: {
         </dl>
       </div>
     </section>
+  );
+}
+
+let avulsos = 0;
+
+/** Perguntas do catálogo da fábrica ("Vai ter viga?") e itens avulsos digitados pelo vendedor. */
+function Adicionais({ opcoes, setOpcoes, catalogo, area }: {
+  opcoes: OpcoesOrcamento;
+  setOpcoes: (o: OpcoesOrcamento) => void;
+  catalogo: ItemCatalogo[];
+  area: number;
+}) {
+  const lista = opcoes.adicionais ?? [];
+  const salvar = (nova: ItemAdicional[]) => setOpcoes({ ...opcoes, adicionais: nova });
+  const doCatalogo = (c: ItemCatalogo) => lista.find((a) => a.catalogo_id === c.id);
+  const mudar = (id: string, campos: Partial<ItemAdicional>) => salvar(lista.map((a) => (a.id === id ? { ...a, ...campos } : a)));
+  const marcar = (c: ItemCatalogo, sim: boolean) =>
+    salvar(sim
+      ? [...lista, {
+          id: `cat-${c.id}`, catalogo_id: c.id, descricao: c.nome, unidade: c.unidade, preco: c.preco,
+          quantidade: c.calculo === "por_m2" ? centavos(area * c.fator) : 0, ...(c.calculo === "por_m2" ? { fator: c.fator } : {}),
+        }]
+      : lista.filter((a) => a.catalogo_id !== c.id));
+  const ativos = catalogo.filter((c) => c.ativo || doCatalogo(c));
+  const soltos = lista.filter((a) => !a.catalogo_id);
+  const qtd = (a: ItemAdicional) => (a.fator !== undefined ? centavos(area * a.fator) : a.quantidade);
+
+  return (
+    <div className="adicionais">
+      <h3>Itens adicionais</h3>
+      {ativos.length > 0 && (
+        <ul className="lista-adicionais">
+          {ativos.map((c) => {
+            const a = doCatalogo(c);
+            return (
+              <li key={c.id} className={a ? "marcado" : ""}>
+                <label className="check">
+                  <input type="checkbox" checked={!!a} onChange={(e) => marcar(c, e.target.checked)} aria-label={c.pergunta || c.nome} />
+                  <span>{c.pergunta || c.nome}{c.pergunta && <span className="sub"> · {c.nome}</span>}</span>
+                </label>
+                {a && (
+                  <div className="adicional-valores">
+                    <label>Quantidade ({a.unidade})
+                      <input type="number" step="any" min={0} className="num" value={qtd(a) || ""} aria-label={`Quantidade de ${c.nome}`}
+                        onChange={(e) => mudar(a.id, { quantidade: Math.max(0, Number(e.target.value) || 0), fator: undefined })} />
+                    </label>
+                    <label>Preço (R$/{a.unidade})
+                      <input type="number" step="any" min={0} className="num" value={a.preco} aria-label={`Preço de ${c.nome}`}
+                        onChange={(e) => mudar(a.id, { preco: Math.max(0, Number(e.target.value) || 0) })} />
+                    </label>
+                    <span className="num adicional-total">{brl(centavos(qtd(a) * a.preco))}</span>
+                  </div>
+                )}
+                {a?.fator !== undefined && <p className="sub adicional-nota">{num(area)} m² × {num(a.fator)} (acompanha a área das lajes)</p>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {soltos.length > 0 && (
+        <div className="tabela-rolagem">
+        <table className="tabela editavel tabela-avulsos">
+          <thead><tr><th>Item avulso</th><th className="dir">Qtd.</th><th>Un.</th><th className="dir">Preço</th><th /></tr></thead>
+          <tbody>
+            {soltos.map((a) => (
+              <tr key={a.id}>
+                <td><input aria-label="Descrição do item avulso" value={a.descricao} placeholder="Ex.: Ferro 10 mm" onChange={(e) => mudar(a.id, { descricao: e.target.value })} /></td>
+                <td><input aria-label="Quantidade do item avulso" type="number" step="any" min={0} className="num" value={a.quantidade || ""} onChange={(e) => mudar(a.id, { quantidade: Math.max(0, Number(e.target.value) || 0) })} /></td>
+                <td><input aria-label="Unidade do item avulso" className="curto" value={a.unidade} onChange={(e) => mudar(a.id, { unidade: e.target.value })} /></td>
+                <td><input aria-label="Preço do item avulso" type="number" step="any" min={0} className="num" value={a.preco || ""} onChange={(e) => mudar(a.id, { preco: Math.max(0, Number(e.target.value) || 0) })} /></td>
+                <td><button type="button" className="pequeno perigo" aria-label={`Remover ${a.descricao || "item avulso"}`} onClick={() => salvar(lista.filter((x) => x.id !== a.id))}>Remover</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </div>
+      )}
+      <button type="button" className="pequeno" onClick={() => salvar([...lista, { id: `avulso-${Date.now()}-${++avulsos}`, descricao: "", unidade: "un", preco: 0, quantidade: 1 }])}>
+        + Item avulso
+      </button>
+    </div>
   );
 }

@@ -94,6 +94,7 @@ export interface Configuracao {
   };
   precos: { concreto_m3: number; tela_painel: number; escora_un: number; frete_km: number };
   comercial: { margem_padrao: number; validade_dias: number; condicoes: string; observacoes: string };
+  adicionais?: ItemCatalogo[];
   logo_url?: string | null;
 }
 
@@ -130,6 +131,31 @@ export interface OpcoesOrcamento {
   distancia_km: number;
   margem_pct: number;
   desconto_pct: number;
+  /** Itens marcados do catálogo da fábrica e itens avulsos (ausente em orçamentos antigos). */
+  adicionais?: ItemAdicional[];
+}
+
+/** Item do catálogo da fábrica (Configurações › Itens adicionais). */
+export interface ItemCatalogo {
+  id: string;
+  nome: string;
+  unidade: string;
+  preco: number;
+  pergunta: string;
+  calculo: "manual" | "por_m2";
+  fator: number;
+  ativo: boolean;
+}
+
+/** Item adicional no orçamento. Com `fator`, a quantidade acompanha a área (área × fator). */
+export interface ItemAdicional {
+  id: string;
+  catalogo_id?: string;
+  descricao: string;
+  unidade: string;
+  preco: number;
+  quantidade: number;
+  fator?: number;
 }
 
 export interface Comodo {

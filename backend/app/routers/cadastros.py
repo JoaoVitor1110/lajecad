@@ -1,5 +1,7 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.orm import Session
 
 from ..auth import Sessao, exigir, sessao_empresa
@@ -11,6 +13,24 @@ from ..seed import CONFIG_PADRAO
 from .empresa import logo_url
 
 router = APIRouter(prefix="/api", tags=["cadastros"])
+
+
+class ItemAdicional(BaseModel):
+    """Item do catálogo de adicionais (lajota, ferragem, viga, montagem...) que o vendedor marca no orçamento."""
+
+    id: str = Field(min_length=1, max_length=40)
+    nome: str = Field(min_length=1, max_length=120)
+    unidade: str = Field(default="un", max_length=10)
+    preco: float = Field(ge=0)
+    pergunta: str = Field(default="", max_length=160)
+    calculo: Literal["manual", "por_m2"] = "manual"
+    fator: float = Field(default=1.0, ge=0)
+    ativo: bool = True
+
+    @field_validator("preco")
+    @classmethod
+    def _preco(cls, v: float) -> float:
+        return arredondar(v, 4)
 
 
 class SistemaEntrada(BaseModel):
@@ -102,7 +122,8 @@ def ler_configuracao(sessao: Sessao = Depends(sessao_empresa), db: Session = Dep
 
 def _com_logo(db: Session, sessao: Sessao, dados: dict) -> dict:
     # campos novos (de versões mais recentes) aparecem com o valor padrão em configurações antigas
-    completos = {secao: {**padrao, **dados.get(secao, {})} for secao, padrao in CONFIG_PADRAO.items()}
+    completos = {secao: ({**padrao, **dados.get(secao, {})} if isinstance(padrao, dict) else dados.get(secao, padrao))
+                 for secao, padrao in CONFIG_PADRAO.items()}
     # o logo fica na empresa; a configuração devolve só o endereço dele
     return {**dados, **completos, "logo_url": logo_url(db.get(Empresa, sessao.empresa_id))}
 
@@ -112,7 +133,13 @@ def salvar_configuracao(dados: dict, sessao: Sessao = Depends(exigir("config.edi
                         db: Session = Depends(get_db)):
     cfg = _configuracao(db, sessao)
     novos = {k: v for k, v in dados.items() if k != "logo_url"}
-    secoes = {"fabrica": "dados da fábrica", "precos": "preços", "calculo": "parâmetros de cálculo", "comercial": "condições"}
+    if "adicionais" in novos:
+        try:
+            novos["adicionais"] = [ItemAdicional(**i).model_dump() for i in novos["adicionais"]]
+        except (TypeError, ValidationError) as exc:
+            raise HTTPException(422, f"Itens adicionais inválidos: {exc}") from exc
+    secoes = {"fabrica": "dados da fábrica", "precos": "preços", "calculo": "parâmetros de cálculo", "comercial": "condições",
+              "adicionais": "itens adicionais"}
     mudou = [rotulo for secao, rotulo in secoes.items() if (cfg.dados or {}).get(secao) != novos.get(secao)]
     if mudou:
         registrar(db, sessao, "configuracao", None, "editou", f"Alterou as configurações: {', '.join(mudou)}",
