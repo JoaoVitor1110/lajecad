@@ -72,7 +72,7 @@ def alterar(empresa_id: int, dados: AlteraEmpresa, _: Sessao = Depends(exigir_su
         setattr(e, campo, valor.strip() if isinstance(valor, str) else valor)
     db.commit()
     usuarios = db.query(Usuario).filter(Usuario.empresa_id == e.id, Usuario.ativo.is_(True)).count()
-    return _resumo(e, usuarios, db.query(Orcamento).filter(Orcamento.empresa_id == e.id).count())
+    return _resumo(e, usuarios, db.query(func.count(Orcamento.id)).filter(Orcamento.empresa_id == e.id).scalar())
 
 
 @router.post("/empresas/{empresa_id}/acessar")

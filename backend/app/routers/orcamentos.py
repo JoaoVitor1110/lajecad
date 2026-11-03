@@ -4,10 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from ..auth import Sessao, exigir, sessao_empresa
 from ..clientes import vincular
+from ..consultas import com_planta, separar_planta
 from ..dinheiro import arredondar
 from ..historico import STATUS_ORCAMENTO, diferencas, frase_mudancas, moeda, registrar
 from ..db import get_db
@@ -68,7 +69,8 @@ def _autor(db: Session, o: Orcamento) -> str | None:
 
 @router.get("")
 def listar(sessao: Sessao = Depends(sessao_empresa), db: Session = Depends(get_db)):
-    linhas = (db.query(Orcamento, Usuario.nome)
+    # a lista não precisa da planta (centenas de KB por orçamento)
+    linhas = (db.query(Orcamento, Usuario.nome).options(defer(Orcamento.dados), defer(Orcamento.resumo))
               .outerjoin(Usuario, Usuario.id == Orcamento.criado_por_id)
               .filter(Orcamento.empresa_id == sessao.empresa_id)
               .order_by(Orcamento.numero.desc()))
@@ -78,11 +80,11 @@ def listar(sessao: Sessao = Depends(sessao_empresa), db: Session = Depends(get_d
 @router.get("/{orcamento_id}")
 def detalhar(orcamento_id: int, sessao: Sessao = Depends(sessao_empresa), db: Session = Depends(get_db)):
     o = _orcamento(db, sessao, orcamento_id)
-    return {**_resumo(o, _autor(db, o)), "dados": o.dados, "situacao": situacao_orcamento(db, o)}
+    return {**_resumo(o, _autor(db, o)), "dados": com_planta(o), "situacao": situacao_orcamento(db, o)}
 
 
 def _tem_projeto_ativo(db: Session, o: Orcamento) -> bool:
-    return db.query(Projeto).filter(Projeto.orcamento_id == o.id, Projeto.status.in_(ATIVOS)).count() > 0
+    return db.query(func.count(Projeto.id)).filter(Projeto.orcamento_id == o.id, Projeto.status.in_(ATIVOS)).scalar() > 0
 
 
 @router.post("")
@@ -91,9 +93,10 @@ def criar(dados: OrcamentoEntrada, sessao: Sessao = Depends(editar), db: Session
         numero = (db.query(func.max(Orcamento.numero)).filter(Orcamento.empresa_id == sessao.empresa_id)
                   .scalar() or 0) + 1
         cliente = vincular(db, sessao.empresa_id, dados.cliente, dados.telefone, dados.cidade, dados.cliente_id)
+        conteudo, planta = separar_planta(dados.dados)
         o = Orcamento(empresa_id=sessao.empresa_id, numero=numero, criado_por_id=sessao.usuario.id,
                       resumo=resumir(dados.dados), status_em=agora(),
-                      **{**dados.model_dump(), "cliente_id": cliente.id if cliente else None})
+                      **{**dados.model_dump(), "dados": conteudo, "planta": planta, "cliente_id": cliente.id if cliente else None})
         db.add(o)
         try:
             db.flush()
@@ -104,7 +107,7 @@ def criar(dados: OrcamentoEntrada, sessao: Sessao = Depends(editar), db: Session
         except IntegrityError:
             db.rollback()
             continue
-        return {**_resumo(o, sessao.usuario.nome), "dados": o.dados}
+        return {**_resumo(o, sessao.usuario.nome), "dados": com_planta(o)}
     raise HTTPException(409, "Não foi possível numerar o orçamento. Tente salvar de novo.")
 
 
@@ -120,6 +123,7 @@ def atualizar(orcamento_id: int, dados: OrcamentoEntrada, sessao: Sessao = Depen
     dados_antes = o.dados
     for k, v in dados.model_dump().items():
         setattr(o, k, v)
+    o.dados, o.planta = separar_planta(dados.dados)
     cliente = vincular(db, sessao.empresa_id, dados.cliente, dados.telefone, dados.cidade, dados.cliente_id)
     o.cliente_id = cliente.id if cliente else None
     o.resumo = resumir(dados.dados)
@@ -133,7 +137,7 @@ def atualizar(orcamento_id: int, dados: OrcamentoEntrada, sessao: Sessao = Depen
             texto += f" ({moeda(mudou['total']['de'] or 0)} → {moeda(mudou['total']['para'] or 0)})"
         registrar(db, sessao, "orcamento", o.id, "editou", texto, mudou)
     db.commit()
-    return {**_resumo(o, _autor(db, o)), "dados": o.dados}
+    return {**_resumo(o, _autor(db, o)), "dados": com_planta(o)}
 
 
 @router.patch("/{orcamento_id}/status")

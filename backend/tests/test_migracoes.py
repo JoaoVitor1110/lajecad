@@ -61,3 +61,46 @@ def test_banco_novo_sobe_direto_para_a_ultima_versao(tmp_path):
         assert con.execute(text("SELECT COUNT(*) FROM empresas")).scalar() == 0
         ultima = ScriptDirectory.from_config(_cfg(url)).get_current_head()
         assert con.execute(text("SELECT version_num FROM alembic_version")).scalar() == ultima
+
+
+def test_planta_sai_de_dados_para_a_coluna_e_volta_no_downgrade(tmp_path):
+    url = f"sqlite:///{tmp_path}/planta.db"
+    cfg = _cfg(url)
+    command.upgrade(cfg, "0008")
+    engine = create_engine(url)
+    agora = datetime.now(timezone.utc)
+    planta = {"linhas": [[[0, 0], [1, 1]]], "ambientes": [{"id": "A1"}]}
+    with engine.begin() as con:
+        con.execute(text("INSERT INTO empresas (nome, cnpj, plano, ativa, criado_em) VALUES ('F', '', 'basico', 1, :t)"), {"t": agora})
+        for i, dados in enumerate([{"tipo": "planta", "planta": planta, "itens": [1]}, {"tipo": "rapido", "planta": None},
+                                   {"tipo": "rapido"}], start=1):
+            con.execute(text(
+                "INSERT INTO orcamentos (empresa_id, numero, cliente, obra, cidade, telefone, status, area_m2, total, dados,"
+                " resumo, status_em, criado_em, atualizado_em) VALUES (1, :n, 'C', '', '', '', 'aprovado', 1, 1, :d, '{}',"
+                " :t, :t, :t)"), {"n": i, "d": json.dumps(dados), "t": agora})
+        con.execute(text(
+            "INSERT INTO projetos (empresa_id, numero, orcamento_id, status, area_m2, paineis, dados, observacoes, criado_em,"
+            " status_em) VALUES (1, 1, 1, 'emitido', 1, '[]', :d, '', :t, :t)"),
+            {"d": json.dumps({"planta": planta, "producao": []}), "t": agora})
+        # projeto de planta antiga: o orçamento foi editado depois que ele foi cancelado
+        con.execute(text(
+            "INSERT INTO projetos (empresa_id, numero, orcamento_id, status, area_m2, paineis, dados, observacoes, criado_em,"
+            " status_em) VALUES (1, 2, 1, 'cancelado', 1, '[]', :d, '', :t, :t)"),
+            {"d": json.dumps({"planta": {"linhas": [], "antiga": True}}), "t": agora})
+
+    command.upgrade(cfg, "head")
+    with engine.connect() as con:
+        orc = [(json.loads(d), json.loads(p) if p else None)
+               for d, p in con.execute(text("SELECT dados, planta FROM orcamentos ORDER BY numero"))]
+        proj = con.execute(text("SELECT dados, planta FROM projetos WHERE numero = 1")).one()
+        antiga = con.execute(text("SELECT planta FROM projetos WHERE numero = 2")).scalar()
+    assert orc[0] == ({"tipo": "planta", "itens": [1]}, planta)
+    assert orc[1] == ({"tipo": "rapido"}, None) and orc[2] == ({"tipo": "rapido"}, None)
+    # a cópia igual à do orçamento sai do projeto (ele passa a ler a do orçamento)
+    assert json.loads(proj[0]) == {"producao": []} and proj[1] is None
+    assert json.loads(antiga) == {"linhas": [], "antiga": True}  # diferente da do orçamento: a cópia fica
+
+    command.downgrade(cfg, "0008")
+    with engine.connect() as con:
+        assert json.loads(con.execute(text("SELECT dados FROM orcamentos WHERE numero = 1")).scalar())["planta"] == planta
+        assert json.loads(con.execute(text("SELECT dados FROM projetos WHERE numero = 1")).scalar())["planta"] == planta

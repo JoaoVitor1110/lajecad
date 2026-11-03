@@ -7,9 +7,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from ..auth import Sessao, exigir, sessao_empresa
+from ..consultas import projetos_leves
 from ..db import get_db
 from ..historico import STATUS_ENTREGA, registrar
 from ..logistica import itens_da_carga
@@ -126,8 +127,14 @@ def entrega_do_projeto(db: Session, projeto_id: int, exceto: int | None = None) 
 
 
 def _projetos_da_entrega(db: Session, e: Entrega) -> list[Projeto]:
-    return (db.query(Projeto).join(EntregaProjeto, EntregaProjeto.projeto_id == Projeto.id)
+    # objetos do ORM (a baixa muda a situação deles), mas sem carregar a planta de cada um
+    return (db.query(Projeto).options(defer(Projeto.dados)).join(EntregaProjeto, EntregaProjeto.projeto_id == Projeto.id)
             .filter(EntregaProjeto.entrega_id == e.id).order_by(Projeto.numero).all())
+
+
+def _orcamento_do_projeto(db: Session, projeto_id: int) -> dict:
+    """Cliente, obra etc. guardados no projeto, sem trazer o resto (a planta) junto."""
+    return db.query(Projeto.dados["orcamento"]).filter(Projeto.id == projeto_id).scalar() or {}
 
 
 def _nomes(db: Session, e: Entrega) -> dict:
@@ -141,9 +148,10 @@ def _nomes(db: Session, e: Entrega) -> dict:
     }
 
 
-def _resumo(db: Session, e: Entrega, projetos: list[Projeto] | None = None) -> dict:
+def _resumo(db: Session, e: Entrega, projetos: list | None = None, orc: dict | None = None) -> dict:
     projetos = projetos if projetos is not None else _projetos_da_entrega(db, e)
-    orc = ((projetos[0].dados or {}).get("orcamento") or {}) if projetos else {}
+    if orc is None:
+        orc = _orcamento_do_projeto(db, projetos[0].id) if projetos else {}
     return {
         "id": e.id, "numero": e.numero, "status": e.status, "data": e.data.isoformat(), "periodo": e.periodo,
         "veiculo_id": e.veiculo_id, "motorista_id": e.motorista_id, "ajudantes": e.ajudantes or [],
@@ -257,9 +265,9 @@ def a_programar(sessao: Sessao = Depends(sessao_empresa), db: Session = Depends(
     com_entrega = {pid for (pid,) in db.query(EntregaProjeto.projeto_id)
                    .join(Entrega, Entrega.id == EntregaProjeto.entrega_id)
                    .filter(Entrega.empresa_id == sessao.empresa_id, Entrega.status.in_(ENTREGAS_ATIVAS))}
-    projetos = (db.query(Projeto).filter(Projeto.empresa_id == sessao.empresa_id,
-                                         Projeto.status.in_(("emitido", "em_producao", "produzido")))
-                .order_by(Projeto.numero).all())
+    projetos = projetos_leves(db, Projeto.empresa_id == sessao.empresa_id,
+                              Projeto.status.in_(("emitido", "em_producao", "produzido")),
+                              chaves=("orcamento", "sistemas", "producao", "paineis"))
     pendentes = [p for p in projetos if p.id not in com_entrega]
     sistemas = {s.id: s for s in db.query(SistemaLaje).filter(SistemaLaje.empresa_id == sessao.empresa_id)}
     calculo = db.query(Configuracao).filter(Configuracao.empresa_id == sessao.empresa_id).one().dados.get("calculo", {})
@@ -280,7 +288,16 @@ def listar_entregas(status: StatusEntrega | None = None, sessao: Sessao = Depend
     consulta = db.query(Entrega).filter(Entrega.empresa_id == sessao.empresa_id)
     if status:
         consulta = consulta.filter(Entrega.status == status)
-    return [_resumo(db, e) for e in consulta.order_by(Entrega.data, Entrega.numero)]
+    entregas = consulta.order_by(Entrega.data, Entrega.numero).all()
+    # projetos de todas as entregas numa consulta só, sem a planta
+    por_entrega: dict[int, list] = {e.id: [] for e in entregas}
+    if entregas:
+        for p in projetos_leves(db, EntregaProjeto.entrega_id.in_(list(por_entrega)),
+                                ajustar=lambda q: q.join(EntregaProjeto, EntregaProjeto.projeto_id == Projeto.id)
+                                .add_columns(EntregaProjeto.entrega_id.label("entrega_id"))):
+            por_entrega[p.entrega_id].append(p)
+    return [_resumo(db, e, por_entrega[e.id], (por_entrega[e.id][0].dados.get("orcamento") or {}) if por_entrega[e.id] else {})
+            for e in entregas]
 
 
 def _entrega(db: Session, sessao: Sessao, entrega_id: int) -> Entrega:

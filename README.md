@@ -180,6 +180,18 @@ A restauração recria o banco na versão em que a cópia foi feita, carrega os 
 gerar uma cópia pelo console: `python -m app.backup exportar /app/backups/manual.zip`. O arquivo tem uma tabela por
 arquivo, uma linha JSON por registro, então também dá para abrir e conferir.
 
+## Capacidade
+
+Medido no PostgreSQL com uma planta real (DWG de sobrado com térreo, superior, cobertura, cortes e carimbo):
+
+- Um orçamento pela planta guarda ~440 KB de desenho; o PostgreSQL comprime e cada orçamento + projeto ocupa ~210 KB.
+- 100 orçamentos pela planta + 100 projetos + 50 entregas: **21 MB no banco e 8,5 MB por backup diário**.
+- Listas, painel e logística respondem entre 15 e 70 ms com essa carga (antes da correção, 1,3 a 2,3 s), porque não
+  leem a planta: ela fica numa coluna própria, carregada só ao abrir o orçamento ou o projeto. O projeto usa a planta
+  do orçamento (que não pode ser editado enquanto houver projeto ativo), sem guardar cópia.
+- Conta para a VPS de 100 GB: 80 fábricas com 100 projetos pela planta cada dão ~1,7 GB de banco e ~0,7 GB por
+  backup; com 14 backups guardados, ~10 GB. Com o backup fora da VPS ligado, dá para baixar `BACKUP_DIAS`.
+
 ## Rodar no computador
 
 Com Docker:

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import LIMITE_PROJETOS_MES, Sessao, exigir, sessao_empresa
 from ..historico import STATUS_PROJETO, registrar
+from ..consultas import projetos_leves
 from ..db import get_db
 from ..models import Configuracao, Empresa, Orcamento, Projeto, Usuario, agora
 from ..paginacao import resumo_vigotas
@@ -38,15 +39,23 @@ def cota(db: Session, empresa_id: int) -> dict:
     empresa = db.get(Empresa, empresa_id)
     hoje = datetime.now(timezone.utc)
     inicio_mes = datetime(hoje.year, hoje.month, 1, tzinfo=timezone.utc)
-    usados = db.query(Projeto).filter(Projeto.empresa_id == empresa_id, Projeto.criado_em >= inicio_mes).count()
+    usados = (db.query(func.count(Projeto.id))
+              .filter(Projeto.empresa_id == empresa_id, Projeto.criado_em >= inicio_mes).scalar())
     limite = LIMITE_PROJETOS_MES.get(empresa.plano)
     return {"plano": empresa.plano, "limite": limite, "usados": usados,
             "restantes": None if limite is None else max(0, limite - usados)}
 
 
+def _dados_com_planta(db: Session, p: Projeto) -> dict:
+    """Dados do projeto com a planta, que vem do orçamento: enquanto há projeto ativo o orçamento não pode ser editado,
+    então a planta é a mesma, sem guardar uma cópia por projeto (o que dobrava o banco e os backups)."""
+    planta = p.planta if p.planta is not None else db.query(Orcamento.planta).filter(Orcamento.id == p.orcamento_id).scalar()
+    return {**(p.dados or {}), "planta": planta}
+
+
 def situacao_orcamento(db: Session, o: Orcamento) -> dict:
     """Quanto do orçamento já virou projeto e o que falta emitir."""
-    projetos = db.query(Projeto).filter(Projeto.orcamento_id == o.id).order_by(Projeto.numero).all()
+    projetos = projetos_leves(db, Projeto.orcamento_id == o.id)
     emitidos = {}
     for p in projetos:
         if p.status in ATIVOS:
@@ -88,11 +97,9 @@ def ver_cota(sessao: Sessao = Depends(sessao_empresa), db: Session = Depends(get
 
 @router.get("")
 def listar(status: Status | None = None, sessao: Sessao = Depends(sessao_empresa), db: Session = Depends(get_db)):
-    consulta = (db.query(Projeto, Usuario.nome).outerjoin(Usuario, Usuario.id == Projeto.criado_por_id)
-                .filter(Projeto.empresa_id == sessao.empresa_id))
-    if status:
-        consulta = consulta.filter(Projeto.status == status)
-    return [_resumo(p, autor) for p, autor in consulta.order_by(Projeto.numero.desc())]
+    filtros = [Projeto.empresa_id == sessao.empresa_id] + ([Projeto.status == status] if status else [])
+    autores = dict(db.query(Usuario.id, Usuario.nome).filter(Usuario.empresa_id == sessao.empresa_id))
+    return [_resumo(p, autores.get(p.criado_por_id)) for p in projetos_leves(db, *filtros, ordem=Projeto.numero.desc())]
 
 
 @router.get("/{projeto_id}")
@@ -101,7 +108,7 @@ def detalhar(projeto_id: int, sessao: Sessao = Depends(sessao_empresa), db: Sess
     autor = db.get(Usuario, p.criado_por_id) if p.criado_por_id else None
     e = entrega_do_projeto(db, p.id)
     entrega = {"id": e.id, "numero": e.numero, "status": e.status, "data": e.data.isoformat()} if e else None
-    return {**_resumo(p, autor.nome if autor else None), "dados": p.dados, "entrega": entrega}
+    return {**_resumo(p, autor.nome if autor else None), "dados": _dados_com_planta(db, p), "entrega": entrega}
 
 
 class Emissao(BaseModel):
@@ -140,7 +147,6 @@ def emitir_projeto(dados: Emissao, sessao: Sessao = Depends(emitir), db: Session
         "tipo": origem.get("tipo", "planta"),
         "orcamento": {"id": o.id, "numero": o.numero, "cliente": o.cliente, "obra": o.obra, "cidade": o.cidade,
                       "telefone": o.telefone},
-        "planta": origem.get("planta"),
         "comodos": comodos,
         "sistemas": origem.get("sistemas") or [],
         "paineis": selecionados,
@@ -170,7 +176,7 @@ def emitir_projeto(dados: Emissao, sessao: Sessao = Depends(emitir), db: Session
         except IntegrityError:
             db.rollback()
             continue
-        return {**_resumo(p, sessao.usuario.nome), "dados": p.dados}
+        return {**_resumo(p, sessao.usuario.nome), "dados": _dados_com_planta(db, p)}
     raise HTTPException(409, "Não foi possível numerar o projeto. Tente emitir de novo.")
 
 

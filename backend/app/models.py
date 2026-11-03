@@ -4,7 +4,7 @@ from datetime import date
 
 from sqlalchemy import (JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, Numeric, String,
                         UniqueConstraint)
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, deferred, mapped_column
 
 from .db import Base
 
@@ -135,6 +135,8 @@ class Orcamento(Base):
     area_m2: Mapped[float] = mapped_column(Float, default=0)
     total: Mapped[float] = mapped_column(Numeric(14, 2, asdecimal=False), default=0)
     dados: Mapped[dict] = mapped_column(JSON, default=dict)  # paineis, paginação, itens e preços
+    # a planta importada (linhas e textos do desenho) pesa centenas de KB: coluna própria, só carregada quando usada
+    planta: Mapped[dict | None] = deferred(mapped_column(JSON, nullable=True))
     resumo: Mapped[dict] = mapped_column(JSON, default=dict)  # sistemas, m², vigotas e avisos (para o painel)
     status_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)  # última mudança de status
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
@@ -165,6 +167,8 @@ class Projeto(Base):
     area_m2: Mapped[float] = mapped_column(Float, default=0)
     paineis: Mapped[list] = mapped_column(JSON, default=list)  # ids dos ambientes do orçamento que entram aqui
     dados: Mapped[dict] = mapped_column(JSON, default=dict)  # ambientes paginados, produção e dados da fábrica
+    # projetos novos leem a planta do orçamento (não há edição com projeto ativo); só os antigos podem ter cópia aqui
+    planta: Mapped[dict | None] = deferred(mapped_column(JSON, nullable=True))
     observacoes: Mapped[str] = mapped_column(String(2000), default="")
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
     status_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)

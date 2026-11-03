@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, load_only
 
 from ..auth import Sessao, sessao_empresa
+from ..consultas import projetos_leves
 from ..db import get_db
 from ..models import Entrega, EntregaProjeto, MembroEquipe, Orcamento, Projeto, Usuario, Veiculo
 from .projetos import ATIVOS, cota
@@ -122,7 +123,7 @@ def painel(dias: int = Query(90), sessao: Sessao = Depends(sessao_empresa), db: 
             sistemas[s["nome"]]["vigotas_ml"] += s.get("vigotas_ml", 0)
 
     # o que falta fabricar: ordens de fabricação emitidas ou em produção (independe do período)
-    ofs = db.query(Projeto).filter(Projeto.empresa_id == sessao.empresa_id).all()
+    ofs = projetos_leves(db, Projeto.empresa_id == sessao.empresa_id, chaves=("orcamento", "sistemas", "producao"))
     abertos = [p for p in ofs if p.status in ("emitido", "em_producao")]
     for p in abertos:
         nomes_sis = {s.get("id"): s.get("nome") for s in (p.dados or {}).get("sistemas", [])}
@@ -192,9 +193,9 @@ def _logistica(db: Session, empresa_id: int, hoje, projetos: list) -> dict:
     motoristas = dict(db.query(MembroEquipe.id, MembroEquipe.nome).filter(MembroEquipe.empresa_id == empresa_id).all())
 
     def cliente(e: Entrega) -> str:
-        p = (db.query(Projeto).join(EntregaProjeto, EntregaProjeto.projeto_id == Projeto.id)
-             .filter(EntregaProjeto.entrega_id == e.id).first())
-        return ((p.dados or {}).get("orcamento") or {}).get("cliente", "") if p else ""
+        p = projetos_leves(db, EntregaProjeto.entrega_id == e.id,
+                           ajustar=lambda q: q.join(EntregaProjeto, EntregaProjeto.projeto_id == Projeto.id))
+        return (p[0].dados.get("orcamento") or {}).get("cliente", "") if p else ""
 
     return {
         "hoje": sum(1 for e in proximas if e.data == hoje),
