@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .auth import gerar_hash
 from .config import (ADMIN_EMAIL, ADMIN_NOME, ADMIN_PASSWORD, RESET_ADMIN_PASSWORD, SECRET_KEY,
                      SECRET_KEY_PADRAO)
+from .assinatura import iniciar_teste
 from .models import Configuracao, Empresa, SistemaLaje, Usuario
 
 log = logging.getLogger("lajecad")
@@ -79,6 +80,7 @@ CONFIG_PADRAO = {
 def provisionar_empresa(db: Session, nome: str, cnpj: str = "", plano: str = "basico") -> Empresa:
     """Cria a fábrica com os sistemas de laje e a configuração de exemplo. Não faz commit."""
     empresa = Empresa(nome=nome.strip(), cnpj=cnpj.strip(), plano=plano, ativa=True)
+    iniciar_teste(empresa)  # fábrica nova começa no teste grátis
     db.add(empresa)
     db.flush()
     db.add_all(SistemaLaje(empresa_id=empresa.id, **s) for s in SISTEMAS_EXEMPLO)

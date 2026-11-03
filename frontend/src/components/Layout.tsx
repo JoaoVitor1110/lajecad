@@ -26,6 +26,7 @@ const LINKS_CADASTROS: Link[] = [
   { para: "/configuracoes", rotulo: "Configurações" },
   { para: "/usuarios", rotulo: "Usuários", permissao: "usuarios.gerenciar" },
   { para: "/atividade", rotulo: "Atividade", permissao: "config.editar" },
+  { para: "/assinatura", rotulo: "Assinatura", permissao: "assinatura.gerenciar" },
 ];
 
 export function Layout() {
@@ -120,6 +121,16 @@ export function Layout() {
           <div className="faixa-suporte" role="status">
             <span>Você está acessando <strong>{empresa.nome}</strong> como suporte, com permissões de dono.</span>
             <button onClick={voltarAoAdmin}>Voltar para Empresas</button>
+          </div>
+        )}
+        {empresa?.assinatura.aviso && pathname !== "/assinatura" && (
+          <div className={`faixa-assinatura${empresa.assinatura.liberada ? "" : " bloqueada"}`} role="status">
+            <span>
+              {!empresa.assinatura.liberada && <strong>Modo só leitura. </strong>}
+              {empresa.assinatura.aviso}
+              {!pode("assinatura.gerenciar") && " Fale com o dono da fábrica."}
+            </span>
+            {pode("assinatura.gerenciar") && <RouterLink to="/assinatura" className="botao">Ver assinatura</RouterLink>}
           </div>
         )}
         <Outlet />

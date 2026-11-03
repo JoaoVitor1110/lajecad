@@ -104,6 +104,18 @@ export async function fabricaComDados(api: APIRequestContext): Promise<string> {
   return token;
 }
 
+/** Fábrica vazia (só o dono), para testes que mexem na assinatura. Devolve o id e o token do dono. */
+export async function fabricaVazia(api: APIRequestContext, nome = "Lajes Teste"): Promise<{ id: number; token: string }> {
+  const admin = await tokenAdmin(api);
+  const email = `dono-${Date.now()}-${Math.floor(Math.random() * 1e6)}@teste.com.br`;
+  const criada = await json(api.post("/api/admin/empresas", {
+    headers: { Authorization: `Bearer ${admin}` },
+    data: { nome, plano: "basico", dono_nome: "Dono Teste", dono_email: email },
+  }));
+  const { token } = await json(api.post("/api/auth/definir-senha", { data: { token: criada.token, senha: SENHA } }));
+  return { id: criada.empresa.id, token };
+}
+
 /** Token do administrador do LajeCAD (o servidor dos testes sobe com este login). */
 export async function tokenAdmin(api: APIRequestContext): Promise<string> {
   return (await json(api.post("/api/auth/login", { data: { email: "suporte@lajecad.com.br", senha: "senha-do-suporte" } }))).token;

@@ -8,6 +8,8 @@ interface ContextoSessao {
   /** Guarda o token e o perfil devolvidos pelo login, convite ou troca de fábrica. */
   entrar: (resposta: { token: string } & Partial<Perfil>) => Promise<void>;
   sair: () => void;
+  /** Busca o perfil de novo (ex.: depois de assinar, para o aviso da assinatura mudar). */
+  atualizar: () => Promise<void>;
   pode: (permissao: string) => boolean;
 }
 
@@ -40,9 +42,13 @@ export function SessaoProvider({ children }: { children: React.ReactNode }) {
     setPerfil(null);
   }, []);
 
+  const atualizar = useCallback(async () => {
+    setPerfil(await api.get<Perfil>("/api/auth/eu"));
+  }, []);
+
   const pode = useCallback((p: string) => !!perfil?.permissoes.includes(p), [perfil]);
 
-  return <Contexto.Provider value={{ perfil, carregando, entrar, sair, pode }}>{children}</Contexto.Provider>;
+  return <Contexto.Provider value={{ perfil, carregando, entrar, sair, atualizar, pode }}>{children}</Contexto.Provider>;
 }
 
 export function useSessao() {

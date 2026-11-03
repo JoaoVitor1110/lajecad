@@ -2,13 +2,20 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { LinkGerado } from "../components/LinkGerado";
 import { api } from "../lib/api";
-import { data, dataHora, PLANO_ROTULO } from "../lib/formato";
+import { ASSINATURA_ROTULO, brl, data, dataCurta, dataHora, PLANO_ROTULO } from "../lib/formato";
 import { useSessao } from "../lib/sessao";
 import type { EmpresaResumo, Perfil, Plano } from "../lib/tipos";
 import { BotaoConfirmar } from "../components/BotaoConfirmar";
 
 const PLANOS: Plano[] = ["basico", "profissional", "fabrica"];
-const VAZIA = { nome: "", cnpj: "", plano: "basico" as Plano, dono_nome: "", dono_email: "" };
+const VAZIA = { nome: "", cnpj: "", plano: "basico" as Plano, dono_nome: "", dono_email: "", isenta: false };
+
+/** Data daqui a `dias` dias, no formato do <input type="date">. */
+function daquiA(dias: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + dias);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 /** Área do administrador do LajeCAD: fábricas clientes. */
 export function Empresas() {
@@ -49,12 +56,14 @@ export function Empresas() {
     navegar("/");
   }
 
-  const campo = (k: keyof typeof VAZIA) => (ev: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+  const campo = (k: "nome" | "cnpj" | "plano" | "dono_nome" | "dono_email") => (ev: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setNova({ ...nova, [k]: ev.target.value });
 
   const termo = busca.trim().toLowerCase();
   const visiveis = (lista ?? []).filter((e) => !termo || `${e.nome} ${e.cnpj}`.toLowerCase().includes(termo));
   const ativas = (lista ?? []).filter((e) => e.ativa);
+  const mrr = ativas.reduce((t, e) => t + e.assinatura.valor, 0);
+  const emTeste = ativas.filter((e) => e.assinatura.status === "teste").length;
 
   return (
     <>
@@ -66,7 +75,8 @@ export function Empresas() {
       </header>
 
       <section className="indicadores">
-        <div className="indicador"><span>Fábricas ativas</span><strong>{ativas.length}</strong></div>
+        <div className="indicador"><span>Fábricas ativas</span><strong>{ativas.length}</strong><small>{emTeste} em teste</small></div>
+        <div className="indicador"><span>Receita mensal (assinaturas pagantes)</span><strong>{brl(mrr)}</strong></div>
         {PLANOS.map((p) => (
           <div className="indicador" key={p}>
             <span>Plano {PLANO_ROTULO[p]}</span>
@@ -91,6 +101,10 @@ export function Empresas() {
           </label>
           <label>Nome do dono *<input id="emp-dono" required value={nova.dono_nome} onChange={campo("dono_nome")} /></label>
           <label>E-mail do dono *<input id="emp-email" type="email" required value={nova.dono_email} onChange={campo("dono_email")} /></label>
+          <label className="check">
+            <input id="emp-isenta" type="checkbox" checked={nova.isenta} onChange={(ev) => setNova({ ...nova, isenta: ev.target.checked })} />
+            Isenta de mensalidade (sem teste e sem cobrança)
+          </label>
           <button className="primario">Criar e gerar convite</button>
         </form>
       </section>
@@ -108,7 +122,7 @@ export function Empresas() {
           <div className="tabela-rolagem">
             <table className="tabela">
               <thead>
-                <tr><th>Fábrica</th><th>Plano</th><th className="dir">Usuários</th><th className="dir">Orçamentos</th><th>Desde</th><th>Situação</th><th /></tr>
+                <tr><th>Fábrica</th><th>Plano</th><th className="dir">Usuários</th><th className="dir">Orçamentos</th><th>Desde</th><th>Assinatura</th><th>Situação</th><th /></tr>
               </thead>
               <tbody>
                 {visiveis.map((e) => (
@@ -127,9 +141,25 @@ export function Empresas() {
                     <td className="dir num">{e.usuarios}</td>
                     <td className="dir num">{e.orcamentos}</td>
                     <td>{data(e.criado_em)}</td>
+                    <td>
+                      <span className={`selo assinatura-${e.assinatura.status}`}>{ASSINATURA_ROTULO[e.assinatura.status]}</span>
+                      {e.assinatura.status === "teste" && e.assinatura.teste_ate && <span className="sub"> até {dataCurta(e.assinatura.teste_ate)}</span>}
+                      {e.assinatura.valor > 0 && <span className="sub num"> {brl(e.assinatura.valor)}</span>}
+                      {!e.assinatura.liberada && <span className="sub"> · só leitura</span>}
+                    </td>
                     <td><span className={`selo ${e.ativa ? "aprovado" : "perdido"}`}>{e.ativa ? "Ativa" : "Suspensa"}</span></td>
                     <td className="acoes-linha">
-                      <button className="pequeno" onClick={() => acessar(e)}>Acessar</button>
+                      <button className="pequeno" onClick={() => acao(() => acessar(e))}>Acessar</button>
+                      {e.assinatura.status !== "isenta" && !e.assinatura.tem_assinatura && (
+                        <button className="pequeno" title="Mais 7 dias de teste, a partir de hoje"
+                          onClick={() => acao(() => api.patch(`/api/admin/empresas/${e.id}`, { assinatura: "teste", teste_ate: daquiA(7) }))}>
+                          +7 dias de teste
+                        </button>
+                      )}
+                      {e.assinatura.status !== "isenta" && (
+                        <BotaoConfirmar pequeno rotulo="Isentar" pergunta={`Isentar ${e.nome} da mensalidade?`} confirmar="Sim, isentar"
+                          aoConfirmar={() => acao(() => api.patch(`/api/admin/empresas/${e.id}`, { assinatura: "isenta" }))} />
+                      )}
                       {e.ativa ? (
                         <BotaoConfirmar pequeno rotulo="Suspender" pergunta={`Suspender ${e.nome}? Todos perdem o acesso.`} confirmar="Sim, suspender"
                           aoConfirmar={() => acao(() => api.patch(`/api/admin/empresas/${e.id}`, { ativa: false }))} />

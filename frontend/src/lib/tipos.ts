@@ -236,8 +236,49 @@ export type Papel = "dono" | "gerente" | "vendedor" | "visualizador";
 
 export interface Perfil {
   usuario: { id: number; nome: string; email: string; papel: Papel | "superadmin"; superadmin: boolean };
-  empresa: { id: number; nome: string; plano: Plano } | null;
+  empresa: { id: number; nome: string; plano: Plano; assinatura: SituacaoAssinatura } | null;
   permissoes: string[];
+}
+
+export type StatusAssinatura = "teste" | "ativa" | "atrasada" | "pendente" | "cancelada" | "isenta";
+
+export interface SituacaoAssinatura {
+  status: StatusAssinatura;
+  /** falso = modo só leitura */
+  liberada: boolean;
+  aviso: string | null;
+  dias_restantes: number | null;
+  plano: Plano;
+  valor: number | null;
+  teste_ate: string | null;
+  tem_assinatura: boolean;
+}
+
+export interface PlanoAssinatura {
+  id: Plano;
+  nome: string;
+  valor: number;
+  usuarios: number | null;
+  projetos_mes: number | null;
+}
+
+export interface Fatura {
+  id: string;
+  vencimento: string;
+  valor: number;
+  status: string;
+  link: string | null;
+  forma: string;
+}
+
+export interface DadosAssinatura {
+  situacao: SituacaoAssinatura;
+  planos: PlanoAssinatura[];
+  faturas: Fatura[];
+  erro_faturas: string | null;
+  cobranca_disponivel: boolean;
+  cpf_cnpj: string;
+  tolerancia_dias: number;
 }
 
 export type Plano = "basico" | "profissional" | "fabrica";
@@ -262,6 +303,7 @@ export interface EmpresaResumo {
   criado_em: string;
   usuarios: number;
   orcamentos: number;
+  assinatura: { status: StatusAssinatura; liberada: boolean; teste_ate: string | null; valor: number; tem_assinatura: boolean };
 }
 
 export interface DadosPainel {
@@ -464,7 +506,7 @@ export interface ClienteDoOrcamento {
 
 export interface Evento {
   id: number;
-  entidade: "orcamento" | "projeto" | "entrega" | "cliente" | "usuario" | "sistema" | "configuracao";
+  entidade: "orcamento" | "projeto" | "entrega" | "cliente" | "usuario" | "sistema" | "configuracao" | "assinatura";
   entidade_id: number | null;
   acao: string;
   resumo: string;

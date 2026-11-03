@@ -1,5 +1,6 @@
 """Área do administrador do LajeCAD: fábricas clientes, planos e acesso para suporte."""
 
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -9,7 +10,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from .. import backup
+from .. import asaas, backup
+from ..assinatura import situacao
 from ..auth import Sessao, criar_token, exigir_superadmin
 from ..config import BACKUP_AUTOMATICO, BACKUP_DIAS, BACKUP_DIR
 from ..contas import convidar
@@ -25,8 +27,12 @@ Plano = Literal["basico", "profissional", "fabrica"]
 
 
 def _resumo(e: Empresa, usuarios: int, orcamentos: int) -> dict:
+    s = situacao(e)
     return {"id": e.id, "nome": e.nome, "cnpj": e.cnpj, "plano": e.plano, "ativa": e.ativa,
-            "criado_em": e.criado_em.isoformat(), "usuarios": usuarios, "orcamentos": orcamentos}
+            "criado_em": e.criado_em.isoformat(), "usuarios": usuarios, "orcamentos": orcamentos,
+            "assinatura": {"status": s["status"], "liberada": s["liberada"], "teste_ate": s["teste_ate"],
+                           "valor": s["valor"] if s["status"] in ("ativa", "atrasada") else 0,
+                           "tem_assinatura": s["tem_assinatura"]}}
 
 
 @router.get("/empresas")
@@ -44,11 +50,14 @@ class NovaEmpresa(BaseModel):
     plano: Plano = "basico"
     dono_nome: str = Field(min_length=1, max_length=160)
     dono_email: str = Field(min_length=3, max_length=254)
+    isenta: bool = False  # cliente fundador, cortesia: sem teste e sem cobrança
 
 
 @router.post("/empresas")
 def criar(dados: NovaEmpresa, request: Request, _: Sessao = Depends(exigir_superadmin), db: Session = Depends(get_db)):
     empresa = provisionar_empresa(db, dados.nome, dados.cnpj, dados.plano)
+    if dados.isenta:
+        empresa.assinatura, empresa.teste_ate = "isenta", None
     dono, token = convidar(db, empresa, dados.dono_nome, dados.dono_email, "dono")
     db.commit()
     enviado = enviar_link(dono.nome, dono.email, "convite", montar_link(str(request.base_url), token), empresa.nome)
@@ -60,6 +69,9 @@ class AlteraEmpresa(BaseModel):
     cnpj: str | None = Field(default=None, max_length=20)
     plano: Plano | None = None
     ativa: bool | None = None
+    # o suporte isenta a fábrica, ou devolve ao teste (com nova data). Ativa/atrasada só o Asaas muda.
+    assinatura: Literal["isenta", "teste"] | None = None
+    teste_ate: date | None = None
 
 
 @router.patch("/empresas/{empresa_id}")
@@ -68,7 +80,20 @@ def alterar(empresa_id: int, dados: AlteraEmpresa, _: Sessao = Depends(exigir_su
     e = db.get(Empresa, empresa_id)
     if e is None:
         raise HTTPException(404, "Empresa não encontrada.")
-    for campo, valor in dados.model_dump(exclude_none=True).items():
+    mudancas = dados.model_dump(exclude_none=True)
+    if mudancas.get("assinatura") == "teste" and "teste_ate" not in mudancas:
+        raise HTTPException(422, "Informe até quando vai o teste.")
+    if mudancas.get("teste_ate") and mudancas.get("assinatura", e.assinatura) != "teste":
+        raise HTTPException(422, "A data do teste só vale para fábrica em teste.")
+    if mudancas.get("assinatura") == "isenta" and e.asaas_assinatura:
+        try:  # isentou: para de cobrar no Asaas
+            asaas.cancelar_assinatura(e.asaas_assinatura)
+        except asaas.ErroAsaas as exc:
+            raise HTTPException(502, str(exc))
+        e.asaas_assinatura = None
+    if mudancas.get("assinatura") == "isenta":
+        mudancas["teste_ate"], e.atraso_desde, e.acesso_ate = None, None, None
+    for campo, valor in mudancas.items():
         setattr(e, campo, valor.strip() if isinstance(valor, str) else valor)
     db.commit()
     usuarios = db.query(Usuario).filter(Usuario.empresa_id == e.id, Usuario.ativo.is_(True)).count()

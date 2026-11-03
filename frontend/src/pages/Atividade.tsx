@@ -13,6 +13,7 @@ const FILTROS: { id: Evento["entidade"] | ""; rotulo: string }[] = [
   { id: "sistema", rotulo: "Preços" },
   { id: "usuario", rotulo: "Usuários" },
   { id: "configuracao", rotulo: "Configurações" },
+  { id: "assinatura", rotulo: "Assinatura" },
 ];
 
 const LINK: Partial<Record<Evento["entidade"], string>> = {

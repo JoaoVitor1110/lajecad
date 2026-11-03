@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Browser, type BrowserContextOptions } from "@playwright/test";
-import { COMPUTADOR, fabricaComDados, orcamentoPlanta, orcamentoRapido, paginaLogada, temConversorDwg, tokenAdmin } from "./dados";
+import { COMPUTADOR, fabricaComDados, fabricaVazia, orcamentoPlanta, orcamentoRapido, paginaLogada, temConversorDwg, tokenAdmin } from "./dados";
 
 let dono = "";
 let admin = "";
@@ -281,4 +281,60 @@ test("orçamento pela planta em DWG: envia o arquivo, acha os ambientes e salva"
   await expect(p.locator(".proposta .planta svg")).toBeVisible(); // a proposta desenha a planta
   await api.dispose();
   await p.context().close();
+});
+
+test("assinatura: teste vencido deixa só leitura, avisa e leva à tela de assinar; o suporte devolve dias", async ({ browser, playwright }) => {
+  const api = await playwright.request.newContext({ baseURL: base });
+  const { id, token } = await fabricaVazia(api, "Lajes Sem Pagar");
+  const ontem = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const comoAdmin = { headers: { Authorization: `Bearer ${admin}` } };
+  expect((await api.patch(`/api/admin/empresas/${id}`, { ...comoAdmin, data: { assinatura: "teste", teste_ate: ontem } })).ok()).toBe(true);
+
+  const p = await abrir(browser, token);
+  await p.goto("/orcamentos");
+  const faixa = p.locator(".faixa-assinatura");
+  await expect(faixa).toContainText("Modo só leitura");
+  await expect(faixa).toContainText("teste grátis acabou");
+  await faixa.getByRole("link", { name: "Ver assinatura" }).click();
+  await expect(p).toHaveURL(/\/assinatura$/);
+  await expect(p.getByRole("heading", { name: "Teste grátis encerrado" })).toBeVisible();
+  await expect(p.locator(".plano-cartao")).toHaveCount(3);
+  await expect(p.locator(".plano-cartao").first()).toContainText("R$ 600,00");
+  // o servidor dos testes não tem chave do Asaas: a tela explica em vez de mostrar um formulário que falharia
+  await expect(p.getByText("O pagamento on-line ainda não está ligado")).toBeVisible();
+  // salvar um orçamento é recusado com a mensagem da assinatura
+  expect((await api.post("/api/orcamentos", { headers: { Authorization: `Bearer ${token}` }, data: { cliente: "X", dados: {} } })).status()).toBe(402);
+
+  // o suporte dá mais 7 dias e a faixa some
+  const a = await abrir(browser, admin);
+  await a.goto("/admin");
+  const linha = a.locator("tr", { hasText: "Lajes Sem Pagar" });
+  await expect(linha.locator(".selo.assinatura-teste")).toBeVisible();
+  await expect(linha).toContainText("só leitura");
+  await linha.getByRole("button", { name: "+7 dias de teste" }).click();
+  await expect(linha).not.toContainText("só leitura");
+  await p.goto("/orcamentos");
+  await expect(p.getByRole("heading", { name: "Orçamentos" })).toBeVisible();
+  await expect(p.locator(".faixa-assinatura")).toHaveCount(0);
+  await a.context().close();
+  await p.context().close();
+  await api.dispose();
+});
+
+test("assinatura: só o dono vê o menu Assinatura", async ({ browser, playwright }) => {
+  const api = await playwright.request.newContext({ baseURL: base, extraHTTPHeaders: { Authorization: `Bearer ${dono}` } });
+  const convite = await (await api.post("/api/usuarios/convites", { data: { nome: "Gerente Gil", email: `gerente-${Date.now()}@teste.com.br`, papel: "gerente" } })).json();
+  const { token } = await (await api.post("/api/auth/definir-senha", { data: { token: convite.token, senha: "senha-forte-123" } })).json();
+  const d = await abrir(browser, dono);
+  await d.goto("/");
+  await expect(d.locator("nav").getByRole("link", { name: "Assinatura" })).toBeVisible();
+  const g = await abrir(browser, token);
+  await g.goto("/");
+  await expect(g.locator("nav").getByRole("link", { name: "Configurações" })).toBeVisible();
+  await expect(g.locator("nav").getByRole("link", { name: "Assinatura" })).toHaveCount(0);
+  await g.goto("/assinatura");
+  await expect(g).toHaveURL(/\/$/);
+  await d.context().close();
+  await g.context().close();
+  await api.dispose();
 });

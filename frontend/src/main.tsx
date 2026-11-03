@@ -19,6 +19,7 @@ import { OrcamentoDetalhe } from "./pages/OrcamentoDetalhe";
 import { Sistemas } from "./pages/Sistemas";
 import { Configuracoes } from "./pages/Configuracoes";
 import { Usuarios } from "./pages/Usuarios";
+import { Assinatura } from "./pages/Assinatura";
 import { Conta } from "./pages/Conta";
 import { Empresas } from "./pages/Empresas";
 import { Logistica } from "./pages/Logistica";
@@ -76,6 +77,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             <Route path="sistemas" element={<DaFabrica><Sistemas /></DaFabrica>} />
             <Route path="configuracoes" element={<DaFabrica><Configuracoes /></DaFabrica>} />
             <Route path="usuarios" element={<DaFabrica permissao="usuarios.gerenciar"><Usuarios /></DaFabrica>} />
+            <Route path="assinatura" element={<DaFabrica permissao="assinatura.gerenciar"><Assinatura /></DaFabrica>} />
             <Route path="conta" element={<Conta />} />
             <Route path="admin" element={<SoAdmin><Empresas /></SoAdmin>} />
             <Route path="*" element={<Navigate to="/" replace />} />

@@ -41,6 +41,28 @@ export const PAPEL_DESCRICAO: Record<string, string> = {
 
 export const PLANO_ROTULO: Record<string, string> = { basico: "Básico", profissional: "Profissional", fabrica: "Fábrica" };
 
+export const ASSINATURA_ROTULO: Record<string, string> = {
+  teste: "Teste grátis",
+  ativa: "Ativa",
+  atrasada: "Em atraso",
+  pendente: "Aguardando 1º pagamento",
+  cancelada: "Cancelada",
+  isenta: "Isenta",
+};
+
+/** Situação de uma fatura do Asaas. */
+export const FATURA_ROTULO: Record<string, string> = {
+  PENDING: "Aguardando pagamento",
+  OVERDUE: "Vencida",
+  RECEIVED: "Paga",
+  CONFIRMED: "Paga",
+  RECEIVED_IN_CASH: "Paga",
+  REFUNDED: "Estornada",
+  REFUND_REQUESTED: "Estorno pedido",
+  CHARGEBACK_REQUESTED: "Contestada",
+  AWAITING_RISK_ANALYSIS: "Em análise",
+};
+
 export const numeroOrcamento = (n: number) => `#${String(n).padStart(4, "0")}`;
 export const numeroProjeto = (n: number) => `P-${String(n).padStart(4, "0")}`;
 

@@ -154,6 +154,40 @@ O *Esqueci minha senha* responde sempre igual (não revela quais e-mails têm ca
 e-mail e 20 por endereço de rede por hora. Para não cair no spam, configure SPF e DKIM do domínio do remetente no
 provedor de e-mail.
 
+## Assinatura (Asaas)
+
+Fábrica nova (pelo admin ou pelo cadastro) ganha **14 dias de teste grátis**. Depois disso o dono assina em
+**Cadastros → Assinatura**: escolhe o plano, informa CPF/CNPJ e a forma de pagamento (Pix, boleto, cartão ou
+"escolher na fatura"). Quem assina durante o teste só paga no fim dele. A cobrança é mensal, pelo Asaas, sem fidelidade.
+
+| Plano | Mensalidade | Usuários | Projetos (OF) por mês |
+|---|---|---|---|
+| Básico | R$ 600 | 2 | 20 |
+| Profissional | R$ 1.200 | 5 | 80 |
+| Fábrica | R$ 2.000 | sem limite | sem limite |
+
+- **Atraso:** o sistema segue funcionando por `ASSINATURA_TOLERANCIA_DIAS` (10) depois do vencimento, com aviso no topo.
+- **Bloqueio = só leitura:** teste vencido, atraso além da tolerância ou cancelamento depois do período pago. A fábrica
+  vê tudo e imprime, mas não cria nem altera nada (a API responde 402) até pagar. Libera sozinho quando o Asaas avisa.
+- **Cancelar:** o acesso continua até o fim do mês já pago (no teste, até o fim do teste).
+- **Suporte (admin):** vê a situação e a receita mensal em Empresas, dá mais 7 dias de teste ou isenta a fábrica
+  (cliente fundador, cortesia). Fábricas que já existiam antes da cobrança ficaram isentas. O suporte nunca é bloqueado.
+
+Configuração no Easypanel:
+
+```env
+ASAAS_API_KEY=$aact_...              # Asaas → Integrações → Chave de API
+ASAAS_AMBIENTE=producao              # "sandbox" (padrão) usa api-sandbox.asaas.com para testar
+ASAAS_WEBHOOK_TOKEN=um-token-longo   # qualquer texto longo e aleatório; o mesmo vai no Asaas
+ASSINATURA_TESTE_DIAS=14
+ASSINATURA_TOLERANCIA_DIAS=10
+```
+
+No Asaas, em **Integrações → Webhooks**, crie um webhook com a URL `https://SEU_DOMINIO/api/assinatura/webhook`,
+o mesmo token em "Token de autenticação", e marque os eventos de **cobranças** (pagamento confirmado, recebido,
+vencido) e de **assinaturas** (removida/inativada). Sem `ASAAS_WEBHOOK_TOKEN` o webhook recusa tudo.
+Sem `ASAAS_API_KEY` a tela de assinatura mostra os planos e pede para falar com o suporte.
+
 ## Backup e restauração
 
 São três camadas, porque cada uma protege de uma coisa:

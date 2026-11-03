@@ -10,6 +10,7 @@ from ..auth import (PERMISSOES, Sessao, conferir_senha, criar_token, gerar_hash,
 from ..contas import criar_link
 from ..config import APP_NAME, PERMITIR_CADASTRO
 from ..db import get_db
+from ..assinatura import situacao
 from ..models import Empresa, TokenSenha, Usuario
 from ..seed import provisionar_empresa
 
@@ -38,7 +39,8 @@ def perfil(sessao_ou_usuario, db: Session, empresa_id: int | None = None) -> dic
     empresa = db.get(Empresa, empresa_id) if empresa_id else None
     return {
         "usuario": {"id": u.id, "nome": u.nome, "email": u.email, "papel": papel, "superadmin": u.superadmin},
-        "empresa": {"id": empresa.id, "nome": empresa.nome, "plano": empresa.plano} if empresa else None,
+        "empresa": {"id": empresa.id, "nome": empresa.nome, "plano": empresa.plano,
+                    "assinatura": situacao(empresa)} if empresa else None,
         "permissoes": sorted(permissoes),
     }
 

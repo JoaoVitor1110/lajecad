@@ -11,7 +11,7 @@ from ..models import Evento
 
 router = APIRouter(prefix="/api/historico", tags=["historico"])
 
-Entidade = Literal["orcamento", "projeto", "entrega", "cliente", "usuario", "sistema", "configuracao"]
+Entidade = Literal["orcamento", "projeto", "entrega", "cliente", "usuario", "sistema", "configuracao", "assinatura"]
 
 
 def _dict(e: Evento) -> dict:

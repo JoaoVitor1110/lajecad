@@ -560,3 +560,29 @@ button.link:hover { text-decoration: underline; border: 0; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* assinatura */
+.faixa-assinatura { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--alerta-fundo); color: var(--alerta-texto); padding: 10px 14px; border-radius: var(--raio); }
+.faixa-assinatura.bloqueada { outline: 2px solid var(--perigo); outline-offset: -2px; }
+.faixa-assinatura .botao { padding: 5px 12px; }
+.assinatura-situacao { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.assinatura-situacao h2 { margin: 6px 0 4px; }
+.assinatura-situacao p { margin: 0; }
+.selo.assinatura-ativa, .selo.assinatura-isenta { color: var(--sucesso); }
+.selo.assinatura-teste { color: var(--acento); }
+.selo.assinatura-atrasada, .selo.assinatura-pendente { color: var(--alerta-texto); }
+.selo.assinatura-cancelada { color: var(--perigo); }
+.planos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.plano-cartao { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--superficie); cursor: pointer; }
+.plano-cartao.escolhido { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
+.plano-cartao input { position: absolute; opacity: 0; pointer-events: none; }
+.plano-cartao:focus-within { outline: 2px solid var(--acento); outline-offset: 2px; }
+.plano-cartao strong { color: var(--texto); }
+.plano-preco { color: var(--texto); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.plano-preco small { font-size: 13px; font-weight: 400; color: var(--texto-2); }
+.form-assinar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 12px; align-items: end; }
+.bloco-ok { background: var(--superficie); border: 1px solid var(--sucesso); border-radius: var(--raio); padding: 10px 14px; }
+.assinatura-faturas .acoes { margin-top: 14px; }
+.form-assinar > p { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 720px) { .form-assinar { grid-template-columns: 1fr; } }
+@media print { .faixa-assinatura { display: none !important; } }

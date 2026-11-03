@@ -28,6 +28,13 @@ class Empresa(Base):
     logo: Mapped[bytes | None] = mapped_column(LargeBinary)
     logo_tipo: Mapped[str | None] = mapped_column(String(40))
     logo_hash: Mapped[str | None] = mapped_column(String(64))
+    # assinatura: teste, ativa, atrasada, cancelada ou isenta (cliente fundador, cortesia, fábricas de antes da cobrança)
+    assinatura: Mapped[str] = mapped_column(String(20), default="teste")
+    teste_ate: Mapped[date | None] = mapped_column(Date)
+    atraso_desde: Mapped[date | None] = mapped_column(Date)  # vencimento da cobrança em atraso
+    acesso_ate: Mapped[date | None] = mapped_column(Date)  # cancelada: usa até o fim do período já pago
+    asaas_cliente: Mapped[str | None] = mapped_column(String(40))
+    asaas_assinatura: Mapped[str | None] = mapped_column(String(40), index=True)
 
 
 class Usuario(Base):

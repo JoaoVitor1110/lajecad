@@ -72,3 +72,13 @@ SMTP_REMETENTE = os.getenv("SMTP_REMETENTE", "")  # ex.: LajeCAD <nao-responda@s
 SMTP_TLS = _sim("SMTP_TLS", "true")  # STARTTLS na porta 587; na 465 usa SSL direto
 # endereço público do sistema, para os links dos e-mails (sem ele, usa o endereço pelo qual o pedido chegou)
 APP_URL = os.getenv("APP_URL", "").rstrip("/")
+
+# Assinatura (cobrança recorrente pelo Asaas). Sem ASAAS_API_KEY, a tela de assinatura avisa que a cobrança
+# automática não está configurada e nada é bloqueado por falta de pagamento além do fim do teste.
+ASAAS_API_KEY = os.getenv("ASAAS_API_KEY", "").strip()
+ASAAS_AMBIENTE = os.getenv("ASAAS_AMBIENTE", "sandbox").strip().lower()  # sandbox ou producao
+ASAAS_URL = os.getenv("ASAAS_URL", "").rstrip("/") or (
+    "https://api.asaas.com/v3" if ASAAS_AMBIENTE == "producao" else "https://api-sandbox.asaas.com/v3")
+ASAAS_WEBHOOK_TOKEN = os.getenv("ASAAS_WEBHOOK_TOKEN", "").strip()  # o mesmo cadastrado no webhook do Asaas
+ASSINATURA_TESTE_DIAS = int(os.getenv("ASSINATURA_TESTE_DIAS", "14"))
+ASSINATURA_TOLERANCIA_DIAS = int(os.getenv("ASSINATURA_TOLERANCIA_DIAS", "10"))  # atraso tolerado antes do bloqueio

@@ -66,7 +66,7 @@ PAPEIS = ("dono", "gerente", "vendedor", "visualizador")
 
 PERMISSOES: dict[str, set[str]] = {
     "dono": {"orcamentos.editar", "projetos.emitir", "logistica.editar", "precos.editar", "config.editar",
-             "usuarios.gerenciar"},
+             "usuarios.gerenciar", "assinatura.gerenciar"},
     "gerente": {"orcamentos.editar", "projetos.emitir", "logistica.editar", "precos.editar", "config.editar"},
     "vendedor": {"orcamentos.editar"},
     "visualizador": set(),
@@ -98,6 +98,7 @@ class Sessao:
     empresa_id: int | None
     papel: str
     permissoes: set[str] = field(default_factory=set)
+    empresa: Empresa | None = None
 
     @property
     def superadmin(self) -> bool:
@@ -126,6 +127,7 @@ def sessao_atual(cred: HTTPAuthorizationCredentials | None = Depends(_bearer),
     if usuario.superadmin:
         empresa_id = dados.get("emp")
         papel = "dono" if empresa_id else "superadmin"
+        empresa = db.get(Empresa, empresa_id) if empresa_id else None
     else:
         empresa_id = usuario.empresa_id
         papel = usuario.papel
@@ -133,7 +135,8 @@ def sessao_atual(cred: HTTPAuthorizationCredentials | None = Depends(_bearer),
         if empresa is None or not empresa.ativa:
             raise _negar("O acesso desta fábrica está suspenso. Fale com o suporte do LajeCAD.")
 
-    return Sessao(usuario=usuario, empresa_id=empresa_id, papel=papel, permissoes=set(PERMISSOES.get(papel, set())))
+    return Sessao(usuario=usuario, empresa_id=empresa_id, papel=papel, permissoes=set(PERMISSOES.get(papel, set())),
+                  empresa=empresa)
 
 
 def sessao_empresa(sessao: Sessao = Depends(sessao_atual)) -> Sessao:
@@ -143,10 +146,19 @@ def sessao_empresa(sessao: Sessao = Depends(sessao_atual)) -> Sessao:
     return sessao
 
 
-def exigir(permissao: str):
+def exigir(permissao: str, mesmo_bloqueada: bool = False):
+    """Permissão para alterar. Fábrica com assinatura vencida fica só leitura (402), menos nas rotas de pagar
+    (`mesmo_bloqueada`) e para o suporte do LajeCAD."""
+
     def verificar(sessao: Sessao = Depends(sessao_empresa)) -> Sessao:
         if not sessao.pode(permissao):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Seu usuário não tem permissão para esta ação.")
+        if not mesmo_bloqueada and not sessao.superadmin and sessao.empresa is not None:
+            from .assinatura import situacao  # evita import circular (assinatura -> models)
+
+            s = situacao(sessao.empresa)
+            if not s["liberada"]:
+                raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, s["aviso"])
         return sessao
 
     return verificar

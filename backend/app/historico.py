@@ -30,3 +30,10 @@ def frase_mudancas(mudou: dict, rotulos: dict[str, str]) -> str:
 
 def moeda(v: float) -> str:
     return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def registrar_sistema(db: Session, empresa_id: int, entidade: str, entidade_id: int | None, acao: str, resumo: str,
+                      quem: str = "Asaas", detalhes: dict | None = None) -> None:
+    """Registro sem usuário: avisos automáticos (cobrança, pagamento)."""
+    db.add(Evento(empresa_id=empresa_id, usuario_id=None, usuario_nome=quem, entidade=entidade,
+                  entidade_id=entidade_id, acao=acao, resumo=resumo[:300], detalhes=detalhes or {}))

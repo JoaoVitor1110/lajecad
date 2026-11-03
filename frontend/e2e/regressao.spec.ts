@@ -103,7 +103,7 @@ test("celular: as tabelas do painel mostram a situação inteira", async ({ brow
 test("celular: nenhuma tela tem rolagem lateral", async ({ browser }) => {
   // bugs: tabelas da proposta, abas e cabeçalho do documento empurravam a página para os lados
   const p = await abrir(browser, CELULAR);
-  const rotas = ["/", "/orcamentos", "/clientes", "/orcamentos/rapido", "/orcamentos/novo", "/projetos", "/logistica", "/logistica/frota", "/sistemas", "/configuracoes", "/usuarios", "/conta"];
+  const rotas = ["/", "/orcamentos", "/clientes", "/orcamentos/rapido", "/orcamentos/novo", "/projetos", "/logistica", "/logistica/frota", "/sistemas", "/configuracoes", "/usuarios", "/assinatura", "/conta"];
   for (const rota of rotas) {
     await p.goto(rota);
     await p.waitForLoadState("networkidle");

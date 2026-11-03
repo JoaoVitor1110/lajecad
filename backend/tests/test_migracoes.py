@@ -104,3 +104,18 @@ def test_planta_sai_de_dados_para_a_coluna_e_volta_no_downgrade(tmp_path):
     with engine.connect() as con:
         assert json.loads(con.execute(text("SELECT dados FROM orcamentos WHERE numero = 1")).scalar())["planta"] == planta
         assert json.loads(con.execute(text("SELECT dados FROM projetos WHERE numero = 1")).scalar())["planta"] == planta
+
+
+def test_fabricas_de_antes_da_cobranca_ficam_isentas(tmp_path):
+    url = f"sqlite:///{tmp_path}/assinatura.db"
+    cfg = _cfg(url)
+    command.upgrade(cfg, "0009")
+    engine = create_engine(url)
+    with engine.begin() as con:
+        con.execute(text("INSERT INTO empresas (nome, cnpj, plano, ativa, criado_em) VALUES ('Antiga', '', 'basico', 1, :t)"),
+                    {"t": datetime.now(timezone.utc)})
+    command.upgrade(cfg, "head")
+    with engine.connect() as con:
+        assert con.execute(text("SELECT assinatura, teste_ate FROM empresas")).one() == ("isenta", None)
+    command.downgrade(cfg, "0009")
+    assert "assinatura" not in {c["name"] for c in inspect(create_engine(url)).get_columns("empresas")}
