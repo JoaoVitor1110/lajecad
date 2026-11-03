@@ -22,6 +22,9 @@ const servidor = spawn(python, ["-m", "uvicorn", "app.main:app", "--host", "127.
     ADMIN_EMAIL: "suporte@lajecad.com.br",
     ADMIN_PASSWORD: "senha-do-suporte",
     STATIC_DIR: resolve(import.meta.dirname, "../dist"),
+    // sem isso o servidor de teste grava cópias do banco dentro do repositório
+    BACKUP_AUTOMATICO: "false",
+    BACKUP_DIR: join(pasta, "backups"),
   },
 });
 for (const sinal of ["SIGINT", "SIGTERM"]) process.on(sinal, () => servidor.kill(sinal));
