@@ -44,3 +44,21 @@ MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "30"))
 BACKUP_DIR = Path(os.getenv("BACKUP_DIR", BASE_DIR.parent / "backups"))
 BACKUP_DIAS = int(os.getenv("BACKUP_DIAS", "14"))
 BACKUP_AUTOMATICO = _sim("BACKUP_AUTOMATICO", "true")
+
+# Rodar no computador com Postgres (docker compose) e as senhas de exemplo. Nunca em produção.
+MODO_DESENVOLVIMENTO = _sim("MODO_DESENVOLVIMENTO")
+
+
+def problemas_de_seguranca(database_url: str = DATABASE_URL, secret_key: str = SECRET_KEY,
+                           admin_password: str = ADMIN_PASSWORD) -> list[str]:
+    """O que impede subir em produção. Com SQLite (desenvolvimento e testes) nada é exigido."""
+    if database_url.startswith("sqlite"):
+        return []
+    problemas = []
+    if secret_key == SECRET_KEY_PADRAO or len(secret_key) < 32:
+        problemas.append("SECRET_KEY está com o valor padrão ou curta demais (mínimo 32 caracteres). Com ela, qualquer "
+                         "pessoa consegue se passar por qualquer usuário. Gere uma com: "
+                         'python -c "import secrets; print(secrets.token_urlsafe(48))"')
+    if admin_password == "admin" or len(admin_password) < 8:
+        problemas.append("ADMIN_PASSWORD está com o valor padrão ou curta demais (mínimo 8 caracteres).")
+    return problemas

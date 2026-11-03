@@ -81,6 +81,7 @@ def garantir_superadmin(db: Session) -> None:
     if not email:
         return
     if SECRET_KEY == SECRET_KEY_PADRAO or ADMIN_PASSWORD == "admin":
+        # em produção (Postgres) o app nem sobe assim; este aviso aparece no desenvolvimento
         log.warning("SECRET_KEY ou ADMIN_PASSWORD estão com o valor padrão. Defina valores fortes em produção.")
     usuario = db.query(Usuario).filter(Usuario.email == email).one_or_none()
     if usuario is None:

@@ -17,6 +17,8 @@ services:
       SECRET_KEY: chave-local-de-desenvolvimento
       ADMIN_EMAIL: admin@lajecad.local
       ADMIN_PASSWORD: admin
+      # senhas de exemplo acima: só para rodar no computador. Em produção o app recusa subir com elas
+      MODO_DESENVOLVIMENTO: "true"
     depends_on:
       - db
 volumes:

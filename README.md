@@ -128,7 +128,9 @@ As migrações do banco rodam sozinhas a cada inicialização. Quem já tinha im
 perde nada: os dados antigos passam para a empresa *Minha fábrica*, que você acessa por *Empresas* para convidar o dono.
 
 Para gerar o `SECRET_KEY`: `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Trocar essa chave encerra
-todas as sessões.
+todas as sessões. **Com o PostgreSQL o app não sobe** se o `SECRET_KEY` estiver vazio, com o valor padrão ou com menos de
+32 caracteres, ou se o `ADMIN_PASSWORD` for `admin` ou tiver menos de 8: o log do serviço mostra o que ajustar. Para rodar
+no computador com as senhas de exemplo, o `docker-compose.yml` usa `MODO_DESENVOLVIMENTO=true` (nunca em produção).
 
 **Segurança da VPS:** o painel do Easypanel também deve ficar atrás de um domínio com HTTPS e senha forte, em vez de
 `http://IP:3000`.

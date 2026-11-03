@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import models  # noqa: F401  (registra as tabelas)
 from .backup import iniciar_agendador
-from .config import APP_NAME, BACKUP_AUTOMATICO, STATIC_DIR
+from .config import APP_NAME, BACKUP_AUTOMATICO, MODO_DESENVOLVIMENTO, STATIC_DIR, problemas_de_seguranca
 from .db import SessionLocal
 from .migracoes import migrar
 from .routers import admin, auth, cadastros, empresa, logistica, orcamentos, painel, projeto, projetos, usuarios
@@ -15,6 +15,11 @@ from .seed import garantir_superadmin
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    problemas = problemas_de_seguranca()
+    if problemas and not MODO_DESENVOLVIMENTO:
+        # melhor não subir do que subir com uma chave que está publicada no GitHub
+        raise RuntimeError("Configuração insegura para produção. Ajuste as variáveis de ambiente:\n- "
+                           + "\n- ".join(problemas))
     migrar()
     with SessionLocal() as db:
         garantir_superadmin(db)
