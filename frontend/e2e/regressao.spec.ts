@@ -3,7 +3,7 @@
  * Bug novo nas telas → teste novo aqui, descrevendo o que quebrava.
  */
 import { expect, test, type Browser, type BrowserContextOptions } from "@playwright/test";
-import { CELULAR, COMPUTADOR, fabricaComDados, larguraDaPagina, paginaLogada } from "./dados";
+import { CELULAR, COMPUTADOR, fabricaComDados, larguraDaPagina, orcamentoRapido, paginaLogada } from "./dados";
 
 let token = "";
 let base = "";
@@ -115,5 +115,36 @@ test("celular: nenhuma tela tem rolagem lateral", async ({ browser }) => {
     await p.waitForLoadState("networkidle");
     expect(await larguraDaPagina(p), p.url()).toBeLessThanOrEqual(390);
   }
+  await p.context().close();
+});
+
+test("excluir orçamento pede confirmação antes de apagar", async ({ browser, playwright }) => {
+  // bug: "Excluir orçamento" apagava com um clique só, sem perguntar (um toque errado no celular e o orçamento sumia)
+  const api = await playwright.request.newContext({ baseURL: base, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
+  const o = await orcamentoRapido(api, token, "Cliente Para Excluir", "Franca - SP", [["Sala", 4, 5]], false);
+  const p = await abrir(browser, COMPUTADOR);
+  await p.goto(`/orcamentos/${o.id}`);
+  await p.getByRole("button", { name: "Excluir orçamento" }).click();
+  await expect(p.getByText("Excluir este orçamento?")).toBeVisible();
+  expect((await api.get(`/api/orcamentos/${o.id}`)).status()).toBe(200); // ainda existe
+  await p.getByRole("button", { name: "Voltar" }).click();
+  await expect(p.getByRole("button", { name: "Excluir orçamento" })).toBeVisible();
+  await p.getByRole("button", { name: "Excluir orçamento" }).click();
+  await p.getByRole("button", { name: "Sim, excluir" }).click();
+  await expect(p).toHaveURL(/\/orcamentos$/);
+  expect((await api.get(`/api/orcamentos/${o.id}`)).status()).toBe(404);
+  await api.dispose();
+  await p.context().close();
+});
+
+test("cancelar entrega pede confirmação", async ({ browser }) => {
+  // bug: as ações que apagam ou cancelam (entrega, projeto, sistema, logo, usuário, fábrica) não pediam confirmação
+  const p = await abrir(browser, COMPUTADOR);
+  await p.goto("/logistica");
+  await p.locator(".entrega-linha").first().click();
+  await p.getByRole("button", { name: "Cancelar entrega" }).click();
+  await expect(p.getByText("Cancelar esta entrega?")).toBeVisible();
+  await p.getByRole("button", { name: "Voltar" }).click();
+  await expect(p.locator(".acoes .selo")).toHaveText("Programada");
   await p.context().close();
 });

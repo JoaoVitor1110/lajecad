@@ -7,6 +7,7 @@ import { api } from "../lib/api";
 import { brl, corSistema, data, num, numeroOrcamento, numeroProjeto, STATUS_PROJETO, STATUS_ROTULO } from "../lib/formato";
 import { useSessao } from "../lib/sessao";
 import type { Configuracao, OrcamentoCompleto, ProjetoCompleto, Status } from "../lib/tipos";
+import { BotaoConfirmar } from "../components/BotaoConfirmar";
 
 const STATUS: Status[] = ["rascunho", "enviado", "aprovado", "perdido"];
 
@@ -239,7 +240,7 @@ export function OrcamentoDetalhe() {
 
       {editavel && !temProjetoAtivo && (
         <p className="nao-imprimir excluir">
-          <button className="perigo" onClick={excluir}>Excluir orçamento</button>
+          <BotaoConfirmar rotulo="Excluir orçamento" pergunta="Excluir este orçamento? Não dá para desfazer." confirmar="Sim, excluir" aoConfirmar={excluir} />
         </p>
       )}
     </>

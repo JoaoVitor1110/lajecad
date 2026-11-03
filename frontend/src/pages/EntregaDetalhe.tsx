@@ -7,6 +7,7 @@ import {
 } from "../lib/formato";
 import { useSessao } from "../lib/sessao";
 import type { EntregaCompleta, StatusEntrega } from "../lib/tipos";
+import { BotaoConfirmar } from "../components/BotaoConfirmar";
 
 const CATEGORIAS: Record<string, string> = { vigotas: "Vigotas", blocos: "Blocos de enchimento", tela: "Tela soldada", escoras: "Escoras" };
 
@@ -62,7 +63,7 @@ export function EntregaDetalhe() {
           {editavel && e.status === "em_rota" && <button onClick={() => mudar("programada")}>Voltar para programada</button>}
           {editavel && e.status === "entregue" && <button onClick={() => mudar("em_rota")}>Desfazer baixa</button>}
           {editavel && (e.status === "programada" || e.status === "em_rota") && (
-            <button className="perigo" onClick={() => mudar("cancelada")}>Cancelar entrega</button>
+            <BotaoConfirmar rotulo="Cancelar entrega" pergunta="Cancelar esta entrega? Os projetos voltam para a fila." confirmar="Sim, cancelar" aoConfirmar={() => mudar("cancelada")} />
           )}
           <button onClick={() => window.print()}>Imprimir romaneio</button>
         </div>

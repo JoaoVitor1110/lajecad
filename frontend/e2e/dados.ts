@@ -1,4 +1,5 @@
 import type { APIRequestContext, Browser, BrowserContextOptions, Page } from "@playwright/test";
+import { montarItens } from "../src/lib/orcamento";
 
 export const CELULAR: BrowserContextOptions = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 export const COMPUTADOR: BrowserContextOptions = { viewport: { width: 1440, height: 900 } };
@@ -17,6 +18,35 @@ function amanha(): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Orçamento rápido completo (cômodos paginados pela API, como a tela faz), aprovado se pedido. */
+export async function orcamentoRapido(
+  api: APIRequestContext, token: string, cliente: string, cidade: string, comodos: [string, number, number][], aprovar = true,
+): Promise<{ id: number }> {
+  const h = { Authorization: `Bearer ${token}` };
+  const sistema = (await json<any[]>(api.get("/api/sistemas", { headers: h })))[1];
+  const paineis = comodos.map(([nome, vao, larg], i) => ({
+    id: `C${i + 1}`, nome, pontos: [[0, 0], [larg, 0], [larg, vao], [0, vao]], sistema_id: sistema.id, direcao: "y",
+  }));
+  const paginacao = await json(api.post("/api/projeto/paginar", { headers: h, data: { paineis } }));
+  // mesmo cálculo e mesmo formato que a tela salva (preços congelados em dados.config, condições em dados.opcoes)
+  const config = await json(api.get("/api/configuracao", { headers: h }));
+  const opcoes = { incluir_concreto: false, incluir_tela: true, incluir_escoras: true, distancia_km: 0,
+    margem_pct: config.comercial.margem_padrao, desconto_pct: 0 };
+  const calculo = montarItens(paginacao, [sistema], config, opcoes);
+  const o = await json(api.post("/api/orcamentos", {
+    headers: h,
+    data: {
+      cliente, obra: "Sobrado", cidade, telefone: "(16) 99812-4410", status: "rascunho", area_m2: calculo.area, total: calculo.total,
+      dados: {
+        tipo: "rapido", planta: null, comodos: paineis.map((p) => ({ id: p.id, nome: p.nome })), paginacao, sistemas: [sistema],
+        opcoes, itens: calculo.itens, subtotal: calculo.subtotal, config,
+      },
+    },
+  }));
+  if (aprovar) await json(api.patch(`/api/orcamentos/${o.id}/status`, { headers: h, data: { status: "aprovado" } }));
+  return o;
+}
+
 /**
  * Cria pela API uma fábrica nova com dois orçamentos aprovados, três projetos (OF), um veículo e uma entrega
  * programada para amanhã. Devolve o token do dono para entrar nas telas já logado.
@@ -31,25 +61,8 @@ export async function fabricaComDados(api: APIRequestContext): Promise<string> {
   const { token } = await json(api.post("/api/auth/definir-senha", { data: { token: criada.token, senha: SENHA } }));
   const h = { Authorization: `Bearer ${token}` };
 
-  const sistema = (await json<any[]>(api.get("/api/sistemas", { headers: h })))[1];
-  async function orcamento(cliente: string, cidade: string, comodos: [string, number, number][]) {
-    const paineis = comodos.map(([nome, vao, larg], i) => ({
-      id: `C${i + 1}`, nome, pontos: [[0, 0], [larg, 0], [larg, vao], [0, vao]], sistema_id: sistema.id, direcao: "y",
-    }));
-    const paginacao = await json(api.post("/api/projeto/paginar", { headers: h, data: { paineis } }));
-    const area = paginacao.paineis.reduce((s: number, p: any) => s + p.resultado.area_m2, 0);
-    const o = await json(api.post("/api/orcamentos", {
-      headers: h,
-      data: {
-        cliente, obra: "Sobrado", cidade, telefone: "(16) 99812-4410", area_m2: area, total: area * 70,
-        dados: { tipo: "rapido", paginacao, sistemas: [sistema], comodos: paineis.map((p) => ({ id: p.id, nome: p.nome })) },
-      },
-    }));
-    await json(api.patch(`/api/orcamentos/${o.id}/status`, { headers: h, data: { status: "aprovado" } }));
-    return o;
-  }
-  const o1 = await orcamento("Construtora Silva Engenharia e Comércio", "Sertãozinho - SP", [["Laje garagem", 4.5, 8], ["Área gourmet", 3.8, 6]]);
-  const o2 = await orcamento("Marcos Pereira", "Ribeirão Preto - SP", [["Sala", 4, 5]]);
+  const o1 = await orcamentoRapido(api, token, "Construtora Silva Engenharia e Comércio", "Sertãozinho - SP", [["Laje garagem", 4.5, 8], ["Área gourmet", 3.8, 6]]);
+  const o2 = await orcamentoRapido(api, token, "Marcos Pereira", "Ribeirão Preto - SP", [["Sala", 4, 5]]);
   const p1 = await json(api.post("/api/projetos", { headers: h, data: { orcamento_id: o1.id, paineis: ["C1"] } }));
   await json(api.post("/api/projetos", { headers: h, data: { orcamento_id: o1.id, paineis: ["C2"] } }));
   await json(api.post("/api/projetos", { headers: h, data: { orcamento_id: o2.id, paineis: ["C1"] } }));

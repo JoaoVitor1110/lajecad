@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { useSessao } from "../lib/sessao";
 import type { Sistema } from "../lib/tipos";
+import { BotaoConfirmar } from "../components/BotaoConfirmar";
 
 type Campo = { chave: keyof Sistema; rotulo: string; tipo: "texto" | "numero"; passo?: string };
 
@@ -103,7 +104,7 @@ export function Sistemas() {
                       />
                     </td>
                   ))}
-                  <td>{pode && <button className="perigo pequeno" onClick={() => remover(s.id)}>Remover</button>}</td>
+                  <td>{pode && <BotaoConfirmar pequeno rotulo="Remover" pergunta={`Remover ${s.nome}?`} confirmar="Sim, remover" aoConfirmar={() => remover(s.id)} />}</td>
                 </tr>
               ))}
             </tbody>

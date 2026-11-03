@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { data, dataHora, PLANO_ROTULO } from "../lib/formato";
 import { useSessao } from "../lib/sessao";
 import type { EmpresaResumo, Perfil, Plano } from "../lib/tipos";
+import { BotaoConfirmar } from "../components/BotaoConfirmar";
 
 const PLANOS: Plano[] = ["basico", "profissional", "fabrica"];
 const VAZIA = { nome: "", cnpj: "", plano: "basico" as Plano, dono_nome: "", dono_email: "" };
@@ -129,12 +130,12 @@ export function Empresas() {
                     <td><span className={`selo ${e.ativa ? "aprovado" : "perdido"}`}>{e.ativa ? "Ativa" : "Suspensa"}</span></td>
                     <td className="acoes-linha">
                       <button className="pequeno" onClick={() => acessar(e)}>Acessar</button>
-                      <button
-                        className={`pequeno${e.ativa ? " perigo" : ""}`}
-                        onClick={() => acao(() => api.patch(`/api/admin/empresas/${e.id}`, { ativa: !e.ativa }))}
-                      >
-                        {e.ativa ? "Suspender" : "Reativar"}
-                      </button>
+                      {e.ativa ? (
+                        <BotaoConfirmar pequeno rotulo="Suspender" pergunta={`Suspender ${e.nome}? Todos perdem o acesso.`} confirmar="Sim, suspender"
+                          aoConfirmar={() => acao(() => api.patch(`/api/admin/empresas/${e.id}`, { ativa: false }))} />
+                      ) : (
+                        <button className="pequeno" onClick={() => acao(() => api.patch(`/api/admin/empresas/${e.id}`, { ativa: true }))}>Reativar</button>
+                      )}
                     </td>
                   </tr>
                 ))}

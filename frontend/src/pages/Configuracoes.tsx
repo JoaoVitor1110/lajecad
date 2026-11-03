@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { useSessao } from "../lib/sessao";
 import type { Configuracao } from "../lib/tipos";
+import { BotaoConfirmar } from "../components/BotaoConfirmar";
 
 type Secao = Exclude<keyof Configuracao, "logo_url">;
 
@@ -157,7 +158,7 @@ function BlocoLogo({ logoUrl, pode, aoMudar }: { logoUrl: string | null; pode: b
                   }}
                 />
               </label>
-              {logoUrl && <button type="button" className="perigo" onClick={remover}>Remover</button>}
+              {logoUrl && <BotaoConfirmar rotulo="Remover" pergunta="Tirar o logo dos documentos?" confirmar="Sim, remover" aoConfirmar={remover} />}
             </div>
           )}
           {erro && <p className="erro">{erro}</p>}

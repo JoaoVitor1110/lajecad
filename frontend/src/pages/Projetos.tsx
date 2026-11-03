@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { data, dataCurta, num, numeroEntrega, numeroOrcamento, numeroProjeto, PLANO_ROTULO, STATUS_ENTREGA, STATUS_PROJETO } from "../lib/formato";
 import { useSessao } from "../lib/sessao";
 import type { Cota, ProjetoCompleto, ProjetoResumo, StatusProjeto } from "../lib/tipos";
+import { BotaoConfirmar } from "../components/BotaoConfirmar";
 
 const FILTROS: (StatusProjeto | "abertos" | "todos")[] = ["abertos", "emitido", "em_producao", "produzido", "entregue", "cancelado", "todos"];
 const ROTULO_FILTRO: Record<string, string> = { abertos: "Em aberto", todos: "Todos", ...STATUS_PROJETO };
@@ -134,7 +135,12 @@ export function ProjetoDetalhe() {
           )}
           {/* projeto que já está numa entrega só é cancelado depois de tirar da entrega */}
           {pode("projetos.emitir") && ACOES[p.status].filter((a) => !(p.entrega && a.para === "cancelado")).map((a) => (
-            <button key={a.para} className={a.perigo ? "perigo" : ""} onClick={() => mudar(a.para)}>{a.rotulo}</button>
+            a.perigo ? (
+              <BotaoConfirmar key={a.para} rotulo={a.rotulo} pergunta="Cancelar este projeto? A área volta para o saldo do orçamento."
+                confirmar="Sim, cancelar" aoConfirmar={() => mudar(a.para)} />
+            ) : (
+              <button key={a.para} onClick={() => mudar(a.para)}>{a.rotulo}</button>
+            )
           ))}
           <button className="primario" onClick={() => window.print()}>Imprimir projeto</button>
         </div>

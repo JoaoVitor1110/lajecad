@@ -83,6 +83,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .primario { background: var(--acento); border-color: var(--acento); color: var(--acento-texto); }
 .primario:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--acento); }
 .perigo { color: var(--perigo); }
+.perigo-cheio { background: var(--perigo); border-color: var(--perigo); color: #fff; }
+.perigo-cheio:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--perigo); }
+/* confirmação de ação destrutiva na própria linha (BotaoConfirmar) */
+.confirmar { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--perigo); font-size: 13px; font-weight: 500; }
+.acoes-linha .confirmar { justify-content: flex-end; }
+.confirmar.pequeno { flex-wrap: nowrap; gap: 4px; padding: 0; }
 .pequeno { padding: 4px 8px; font-size: 12px; }
 /* ação destrutiva repetida em cada linha de tabela: só o texto, a borda aparece no hover */
 .tabela button.perigo { border-color: transparent; background: transparent; }

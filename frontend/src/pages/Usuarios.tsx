@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { dataHora, PAPEL_DESCRICAO, PAPEL_ROTULO, PLANO_ROTULO } from "../lib/formato";
 import { useSessao } from "../lib/sessao";
 import type { Papel, UsuarioResumo } from "../lib/tipos";
+import { BotaoConfirmar } from "../components/BotaoConfirmar";
 
 const PAPEIS: Papel[] = ["dono", "gerente", "vendedor", "visualizador"];
 
@@ -130,12 +131,12 @@ export function Usuarios() {
                         </button>
                       )}
                       {!eu && (
-                        <button
-                          className={`pequeno${u.ativo ? " perigo" : ""}`}
-                          onClick={() => acao(() => api.patch(`/api/usuarios/${u.id}`, { ativo: !u.ativo }))}
-                        >
-                          {u.ativo ? "Desativar" : "Reativar"}
-                        </button>
+                        u.ativo ? (
+                          <BotaoConfirmar pequeno rotulo="Desativar" pergunta={`Desativar ${u.nome}? A pessoa sai na hora.`} confirmar="Sim, desativar"
+                            aoConfirmar={() => acao(() => api.patch(`/api/usuarios/${u.id}`, { ativo: false }))} />
+                        ) : (
+                          <button className="pequeno" onClick={() => acao(() => api.patch(`/api/usuarios/${u.id}`, { ativo: true }))}>Reativar</button>
+                        )
                       )}
                     </td>
                   </tr>
