@@ -12,6 +12,7 @@ Uso pela linha de comando (com DATABASE_URL apontando para o banco):
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager
 import json
 import logging
 import re
@@ -66,12 +67,23 @@ def _do_json(tabela: Table, linha: dict) -> dict:
     return saida
 
 
+@contextmanager
+def _foto(motor: Engine):
+    """Conexão que lê o banco inteiro como estava num instante só, mesmo com gente trabalhando durante a cópia.
+    No PostgreSQL, o padrão (READ COMMITTED) deixaria cada tabela num momento diferente."""
+    with motor.connect() as conn:
+        if motor.dialect.name == "postgresql":
+            conn = conn.execution_options(isolation_level="REPEATABLE READ", postgresql_readonly=True)
+        with conn.begin():
+            yield conn
+
+
 def exportar(destino: Path | str, motor: Engine = engine) -> dict:
     """Grava a cópia em `destino` e devolve o manifesto."""
     destino = Path(destino)
     contagem = {}
     temporario = destino.with_suffix(".parcial")
-    with motor.connect() as conn, zipfile.ZipFile(temporario, "w", zipfile.ZIP_DEFLATED) as zf:
+    with _foto(motor) as conn, zipfile.ZipFile(temporario, "w", zipfile.ZIP_DEFLATED) as zf:
         for tabela in _tabelas():
             n = 0
             with zf.open(f"tabelas/{tabela.name}.jsonl", "w") as arq:

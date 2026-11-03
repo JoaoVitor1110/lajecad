@@ -12,7 +12,7 @@ from ..consultas import com_planta, separar_planta
 from ..dinheiro import arredondar
 from ..historico import STATUS_ORCAMENTO, diferencas, frase_mudancas, moeda, registrar
 from ..db import get_db
-from ..models import Orcamento, Projeto, Usuario, agora
+from ..models import EntregaProjeto, Orcamento, Projeto, Usuario, agora
 from ..resumo import resumir
 from .projetos import ATIVOS, situacao_orcamento
 
@@ -161,7 +161,11 @@ def excluir(orcamento_id: int, sessao: Sessao = Depends(editar), db: Session = D
     o = _orcamento(db, sessao, orcamento_id)
     if _tem_projeto_ativo(db, o):
         raise HTTPException(409, "Este orçamento tem projeto emitido. Cancele o projeto antes de excluir.")
-    db.query(Projeto).filter(Projeto.orcamento_id == o.id).delete()
+    # projetos cancelados podem ter estado numa entrega (também cancelada): o vínculo sai antes do projeto
+    ids = [i for (i,) in db.query(Projeto.id).filter(Projeto.orcamento_id == o.id)]
+    if ids:
+        db.query(EntregaProjeto).filter(EntregaProjeto.projeto_id.in_(ids)).delete(synchronize_session=False)
+    db.query(Projeto).filter(Projeto.orcamento_id == o.id).delete(synchronize_session=False)
     registrar(db, sessao, "orcamento", o.id, "excluiu", f"Excluiu o orçamento #{o.numero:04d} de {o.cliente} · {moeda(o.total)}",
               {"numero": o.numero, "cliente": o.cliente, "total": o.total})
     db.delete(o)

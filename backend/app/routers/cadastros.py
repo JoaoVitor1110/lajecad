@@ -33,18 +33,34 @@ class ItemAdicional(BaseModel):
         return arredondar(v, 4)
 
 
+class Calculo(BaseModel):
+    """Parâmetros de cálculo: divisores precisam ser positivos (zero derrubava todo orçamento da fábrica)."""
+
+    model_config = {"extra": "allow"}
+    apoio_m: float = Field(ge=0, le=1)
+    arredondamento_m: float = Field(ge=0.001, le=5)
+    vao_nervura_m: float = Field(gt=0)
+    esp_linhas_escora_m: float = Field(ge=0.1)
+    esp_escoras_m: float = Field(ge=0.1)
+    area_painel_tela_m2: float = Field(ge=0.1)
+    transpasse_tela: float = Field(ge=0, le=5)
+    peso_tela_painel_kg: float = Field(ge=0)
+    peso_escora_kg: float = Field(ge=0)
+
+
 class SistemaEntrada(BaseModel):
-    nome: str
-    altura_cm: float
-    enchimento: str
-    intereixo_m: float
-    comp_bloco_m: float
-    consumo_concreto_m3m2: float
-    vao_max_m: float
-    preco_vigota_m: float
-    preco_bloco_un: float
-    peso_vigota_kg_m: float = 10.5
-    peso_bloco_kg: float = 0.35
+    # medidas zeradas travavam o cálculo (intereixo 0 = laço infinito, bloco 0 = divisão por zero)
+    nome: str = Field(min_length=1, max_length=120)
+    altura_cm: float = Field(gt=0, le=200)
+    enchimento: str = Field(max_length=60)
+    intereixo_m: float = Field(ge=0.1, le=5)
+    comp_bloco_m: float = Field(ge=0.05, le=10)
+    consumo_concreto_m3m2: float = Field(ge=0, le=1)
+    vao_max_m: float = Field(gt=0, le=50)
+    preco_vigota_m: float = Field(ge=0)
+    preco_bloco_un: float = Field(ge=0)
+    peso_vigota_kg_m: float = Field(default=10.5, ge=0)
+    peso_bloco_kg: float = Field(default=0.35, ge=0)
     ativo: int = 1
 
     @field_validator("preco_vigota_m", "preco_bloco_un")
@@ -138,6 +154,11 @@ def salvar_configuracao(dados: dict, sessao: Sessao = Depends(exigir("config.edi
             novos["adicionais"] = [ItemAdicional(**i).model_dump() for i in novos["adicionais"]]
         except (TypeError, ValidationError) as exc:
             raise HTTPException(422, f"Itens adicionais inválidos: {exc}") from exc
+    if "calculo" in novos:
+        try:
+            novos["calculo"] = Calculo(**{**CONFIG_PADRAO["calculo"], **novos["calculo"]}).model_dump()
+        except (TypeError, ValidationError) as exc:
+            raise HTTPException(422, f"Parâmetros de cálculo inválidos: {exc}") from exc
     secoes = {"fabrica": "dados da fábrica", "precos": "preços", "calculo": "parâmetros de cálculo", "comercial": "condições",
               "adicionais": "itens adicionais"}
     mudou = [rotulo for secao, rotulo in secoes.items() if (cfg.dados or {}).get(secao) != novos.get(secao)]

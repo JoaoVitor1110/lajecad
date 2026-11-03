@@ -44,3 +44,21 @@ def test_edicao_respeita_fabrica_e_papel(c, nova_fabrica):
                                json={"nome": "Visual", "email": email_unico(), "papel": "visualizador"}).json()["token"])
     assert c.put(f"/api/orcamentos/{o['id']}", headers=visual, json=corpo).status_code == 403
     assert c.get(f"/api/orcamentos/{o['id']}", headers=h).json()["cliente"] == "Cliente"
+
+
+def test_excluir_orcamento_cujo_projeto_esteve_numa_entrega_cancelada(c, nova_fabrica):
+    # bug: o vínculo entrega↔projeto ficava para trás e o PostgreSQL recusava a exclusão (erro 500)
+    from test_logistica import _entrega
+    from test_projetos import _rapido
+
+    _, h, _ = nova_fabrica(plano="fabrica")
+    o = _rapido(c, h, [("Sala", 4, 5)])
+    c.patch(f"/api/orcamentos/{o['id']}/status", headers=h, json={"status": "aprovado"})
+    p = c.post("/api/projetos", headers=h, json={"orcamento_id": o["id"], "paineis": ["C1"]}).json()
+    e = c.post("/api/entregas", headers=h, json=_entrega([p])).json()
+    assert c.patch(f"/api/entregas/{e['id']}/status", headers=h, json={"status": "cancelada"}).status_code == 200
+    assert c.patch(f"/api/projetos/{p['id']}/status", headers=h, json={"status": "cancelado"}).status_code == 200
+    r = c.delete(f"/api/orcamentos/{o['id']}", headers=h)
+    assert r.status_code == 200, r.text
+    assert c.get(f"/api/orcamentos/{o['id']}", headers=h).status_code == 404
+    assert c.get(f"/api/entregas/{e['id']}", headers=h).status_code == 200  # a entrega cancelada fica no histórico

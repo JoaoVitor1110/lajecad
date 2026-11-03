@@ -201,7 +201,9 @@ class LimiteLogin:
             self._bloqueado_ate.pop(chave, None)
 
 
-limite_login = LimiteLogin()
+limite_login = LimiteLogin()  # por e-mail + IP: quem erra a senha não tranca o colega do mesmo e-mail em outro lugar
+# por e-mail, de qualquer IP: o IP atrás do proxy vem do X-Forwarded-For, que quem ataca pode trocar à vontade
+limite_login_email = LimiteLogin(tentativas=20)
 
 
 class LimitePedidos:

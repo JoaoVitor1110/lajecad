@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .. import email
 from ..auth import (PERMISSOES, Sessao, conferir_senha, criar_token, gerar_hash, hash_token_link, limite_esqueci_email,
-                    limite_esqueci_ip, limite_login, sessao_atual, validar_senha_nova)
+                    limite_esqueci_ip, limite_login, limite_login_email, sessao_atual, validar_senha_nova)
 from ..contas import criar_link
 from ..config import APP_NAME, PERMITIR_CADASTRO
 from ..db import get_db
@@ -78,11 +78,14 @@ class Login(BaseModel):
     senha: str
 
 
+_HASH_FALSO = gerar_hash("senha-que-ninguem-tem")
+
+
 @router.post("/login")
 def login(dados: Login, request: Request, db: Session = Depends(get_db)):
     email = dados.email.strip().lower()
     chave = f"{email}|{request.client.host if request.client else ''}"
-    espera = limite_login.bloqueado(chave)
+    espera = max(limite_login.bloqueado(chave), limite_login_email.bloqueado(email))
     if espera:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
                             f"Muitas tentativas. Tente de novo em {max(1, espera // 60)} minuto(s).")
@@ -90,8 +93,11 @@ def login(dados: Login, request: Request, db: Session = Depends(get_db)):
     u = db.query(Usuario).filter(Usuario.email == email).one_or_none()
     if u is not None and u.senha_hash is None and u.ativo:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Conclua o cadastro pelo link de convite que você recebeu.")
+    if u is None:
+        conferir_senha(_HASH_FALSO, dados.senha)  # mesmo tempo de resposta com e sem cadastro
     if u is None or not u.ativo or not conferir_senha(u.senha_hash, dados.senha):
         limite_login.falhou(chave)
+        limite_login_email.falhou(email)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "E-mail ou senha incorretos.")
     if not u.superadmin:
         empresa = db.get(Empresa, u.empresa_id)
@@ -100,6 +106,7 @@ def login(dados: Login, request: Request, db: Session = Depends(get_db)):
                                 "O acesso desta fábrica está suspenso. Fale com o suporte do LajeCAD.")
 
     limite_login.sucesso(chave)
+    limite_login_email.sucesso(email)
     u.ultimo_acesso = _agora()
     db.commit()
     return {"token": criar_token(u), **perfil(u, db)}

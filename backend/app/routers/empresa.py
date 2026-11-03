@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from ..auth import Sessao, exigir
 from ..historico import registrar
 from ..db import get_db
+from ..uploads import ler_ate
 from ..models import Empresa
 
 router = APIRouter(tags=["empresa"])
@@ -36,9 +37,8 @@ def logo_url(empresa: Empresa | None) -> str | None:
 @router.post("/api/empresa/logo")
 async def enviar_logo(arquivo: UploadFile = File(...), sessao: Sessao = Depends(exigir("config.editar")),
                       db: Session = Depends(get_db)):
-    conteudo = await arquivo.read()
-    if len(conteudo) > LOGO_MAX_KB * 1024:
-        raise HTTPException(413, f"O logo precisa ter até {LOGO_MAX_KB} KB. Reduza a imagem e envie de novo.")
+    conteudo = await ler_ate(arquivo, LOGO_MAX_KB * 1024,
+                             f"O logo precisa ter até {LOGO_MAX_KB} KB. Reduza a imagem e envie de novo.")
     tipo = _tipo_imagem(conteudo)
     if tipo is None:
         raise HTTPException(415, "Envie o logo em PNG, JPG ou WEBP.")

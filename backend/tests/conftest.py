@@ -18,7 +18,7 @@ os.environ["BACKUP_DIR"] = tempfile.mkdtemp()
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app.auth import limite_esqueci_email, limite_esqueci_ip, limite_login  # noqa: E402
+from app.auth import limite_esqueci_email, limite_esqueci_ip, limite_login, limite_login_email  # noqa: E402
 from app.main import app  # noqa: E402
 
 SENHA = "senha-forte-123"
@@ -34,6 +34,8 @@ def c():
 def _libera_login():
     limite_login._falhas.clear()
     limite_login._bloqueado_ate.clear()
+    limite_login_email._falhas.clear()
+    limite_login_email._bloqueado_ate.clear()
     limite_esqueci_email._pedidos.clear()
     limite_esqueci_ip._pedidos.clear()
 

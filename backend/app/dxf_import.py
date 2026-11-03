@@ -7,6 +7,7 @@ que são os candidatos a painel de laje.
 from __future__ import annotations
 
 import io
+import itertools
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -25,6 +26,8 @@ CAMADAS_IGNORADAS = ("cota", "dim", "txt", "text", "mobil", "movel", "moveis", "
                      "carimbo", "selo", "folha", "vegeta", "arvore")
 
 MAX_SEGMENTOS = 60_000
+DESENHO_COMPLEXO = ("Desenho complexo demais para importar (muitas linhas ou curvas enormes). "
+                    "Exporte só a planta baixa do pavimento, sem detalhes, cotas e hachuras.")
 AREA_MIN_AMBIENTE_M2 = 1.5
 # acima disso a face é moldura de folha, prancha ou terreno, não um ambiente que recebe laje
 AREA_MAX_AMBIENTE_M2 = 300
@@ -63,17 +66,28 @@ def _e_rotulo(texto: str) -> bool:
                 or re.fullmatch(r"[\d.,\s-]+", t))
 
 
+def _pontos(gerador, coleta: _Coleta) -> list:
+    """Pontos de uma curva sem passar do limite: um círculo de raio enorme vira milhões de pontos."""
+    resto = MAX_SEGMENTOS - len(coleta.segmentos) + 1
+    pts = list(itertools.islice(gerador, resto + 1))
+    if len(pts) > resto:
+        raise ErroDXF(DESENHO_COMPLEXO)
+    return pts
+
+
 def _coletar(entidades, coleta: _Coleta, profundidade: int = 0, so_textos: bool = False) -> None:
     for e in entidades:
         tipo = e.dxftype()
         if len(coleta.segmentos) > MAX_SEGMENTOS:
-            return
+            raise ErroDXF(DESENHO_COMPLEXO)
         ignorar = so_textos or _camada_ignorada(e.dxf.get("layer", "0"))
         if ignorar and tipo not in ("TEXT", "MTEXT", "INSERT"):
             continue
         if tipo == "INSERT" and profundidade < 3:
             try:
                 _coletar(e.virtual_entities(), coleta, profundidade + 1, so_textos=ignorar)
+            except ErroDXF:
+                raise
             except Exception:  # bloco com geometria não suportada: ignora
                 continue
         elif tipo == "LINE":
@@ -82,7 +96,7 @@ def _coletar(entidades, coleta: _Coleta, profundidade: int = 0, so_textos: bool 
         elif tipo in ("LWPOLYLINE", "POLYLINE"):
             if tipo == "POLYLINE" and not e.is_2d_polyline:
                 continue
-            pts = [(v.x, v.y) for v in dxfpath.make_path(e).flattening(0.01)]
+            pts = [(v.x, v.y) for v in _pontos(dxfpath.make_path(e).flattening(0.01), coleta)]
             fechada = e.is_closed or (len(pts) > 3 and pts[0] == pts[-1])
             if fechada and len(pts) >= 3:
                 if pts[0] != pts[-1]:
@@ -92,7 +106,9 @@ def _coletar(entidades, coleta: _Coleta, profundidade: int = 0, so_textos: bool 
                 coleta.segmentos.append((a, b))
         elif tipo in ("ARC", "CIRCLE", "ELLIPSE", "SPLINE"):
             try:
-                pts = [(v.x, v.y) for v in e.flattening(0.02)]
+                pts = [(v.x, v.y) for v in _pontos(e.flattening(0.02), coleta)]
+            except ErroDXF:
+                raise
             except Exception:
                 continue
             for a, b in zip(pts, pts[1:]):

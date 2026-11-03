@@ -137,10 +137,15 @@ def _orcamento_do_projeto(db: Session, projeto_id: int) -> dict:
     return db.query(Projeto.dados["orcamento"]).filter(Projeto.id == projeto_id).scalar() or {}
 
 
-def _nomes(db: Session, e: Entrega) -> dict:
-    v = db.get(Veiculo, e.veiculo_id) if e.veiculo_id else None
-    m = db.get(MembroEquipe, e.motorista_id) if e.motorista_id else None
-    ajud = db.query(MembroEquipe).filter(MembroEquipe.id.in_(e.ajudantes or [])).all() if e.ajudantes else []
+def _nomes(db: Session, e: Entrega, cadastro: tuple[dict, dict] | None = None) -> dict:
+    if cadastro is not None:  # lista: veículos e equipe da fábrica já carregados de uma vez
+        veiculos, equipe = cadastro
+        v, m = veiculos.get(e.veiculo_id), equipe.get(e.motorista_id)
+        ajud = [equipe[i] for i in (e.ajudantes or []) if i in equipe]
+    else:
+        v = db.get(Veiculo, e.veiculo_id) if e.veiculo_id else None
+        m = db.get(MembroEquipe, e.motorista_id) if e.motorista_id else None
+        ajud = db.query(MembroEquipe).filter(MembroEquipe.id.in_(e.ajudantes or [])).all() if e.ajudantes else []
     return {
         "veiculo": _veiculo_dict(v) if v else None,
         "motorista": _membro_dict(m) if m else None,
@@ -148,7 +153,8 @@ def _nomes(db: Session, e: Entrega) -> dict:
     }
 
 
-def _resumo(db: Session, e: Entrega, projetos: list | None = None, orc: dict | None = None) -> dict:
+def _resumo(db: Session, e: Entrega, projetos: list | None = None, orc: dict | None = None,
+            cadastro: tuple[dict, dict] | None = None) -> dict:
     projetos = projetos if projetos is not None else _projetos_da_entrega(db, e)
     if orc is None:
         orc = _orcamento_do_projeto(db, projetos[0].id) if projetos else {}
@@ -162,7 +168,7 @@ def _resumo(db: Session, e: Entrega, projetos: list | None = None, orc: dict | N
                       "orcamento_id": p.orcamento_id} for p in projetos],
         "criado_em": e.criado_em.isoformat(), "status_em": e.status_em.isoformat(),
         "entregue_em": e.entregue_em.isoformat() if e.entregue_em else None,
-        **_nomes(db, e),
+        **_nomes(db, e, cadastro),
     }
 
 
@@ -296,8 +302,10 @@ def listar_entregas(status: StatusEntrega | None = None, sessao: Sessao = Depend
                                 ajustar=lambda q: q.join(EntregaProjeto, EntregaProjeto.projeto_id == Projeto.id)
                                 .add_columns(EntregaProjeto.entrega_id.label("entrega_id"))):
             por_entrega[p.entrega_id].append(p)
-    return [_resumo(db, e, por_entrega[e.id], (por_entrega[e.id][0].dados.get("orcamento") or {}) if por_entrega[e.id] else {})
-            for e in entregas]
+    cadastro = ({v.id: v for v in db.query(Veiculo).filter(Veiculo.empresa_id == sessao.empresa_id)},
+                {m.id: m for m in db.query(MembroEquipe).filter(MembroEquipe.empresa_id == sessao.empresa_id)})
+    return [_resumo(db, e, por_entrega[e.id], (por_entrega[e.id][0].dados.get("orcamento") or {}) if por_entrega[e.id] else {},
+                    cadastro) for e in entregas]
 
 
 def _entrega(db: Session, sessao: Sessao, entrega_id: int) -> Entrega:

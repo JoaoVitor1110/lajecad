@@ -135,3 +135,34 @@ def test_restaura_no_postgres_e_os_ids_continuam(tmp_path, fabrica_com_tudo):
             empresa_id=empresa_id, numero=999, orcamento_id=orcamento_id, status="emitido", area_m2=1,
             paineis=[], dados={}, observacoes="")).inserted_primary_key[0]
     assert novo_id > maior
+
+
+def test_backup_e_uma_foto_de_um_instante_so(tmp_path, monkeypatch):
+    # bug: no PostgreSQL cada tabela era lida num momento diferente; uma fábrica e um usuário criados
+    # no meio da cópia faziam o usuário entrar sem a fábrica, e a restauração falhava na chave estrangeira
+    if engine.dialect.name != "postgresql":
+        pytest.skip("o SQLite já lê tudo num instante só; o problema é do PostgreSQL")
+    from sqlalchemy import text
+
+    tabelas = backup._tabelas()
+    assert [t.name for t in tabelas].index("empresas") < [t.name for t in tabelas].index("usuarios")
+
+    def no_meio():
+        for t in tabelas:
+            yield t
+            if t.name == "empresas":  # já copiou as fábricas: alguém cadastra uma nova agora
+                with engine.begin() as outra:
+                    eid = outra.execute(text("INSERT INTO empresas (nome, cnpj, plano, ativa, criado_em, assinatura)"
+                                             " VALUES ('No Meio', '', 'basico', true, now(), 'teste') RETURNING id")).scalar()
+                    outra.execute(text("INSERT INTO usuarios (empresa_id, nome, email, papel, ativo, superadmin,"
+                                       " token_versao, criado_em) VALUES (:e, 'X', :m, 'dono', true, false, 0, now())"),
+                                  {"e": eid, "m": f"meio-{eid}@teste.com.br"})
+
+    monkeypatch.setattr(backup, "_tabelas", no_meio)
+    destino = tmp_path / "meio.zip"
+    backup.exportar(destino)
+    with zipfile.ZipFile(destino) as zf:
+        import json
+        empresas = {json.loads(l)["id"] for l in zf.read("tabelas/empresas.jsonl").splitlines()}
+        donos = {json.loads(l)["empresa_id"] for l in zf.read("tabelas/usuarios.jsonl").splitlines()}
+    assert donos - {None} <= empresas

@@ -91,3 +91,31 @@ def test_planta_fica_fora_de_dados_e_volta_no_detalhe(c, nova_fabrica):
         dados_p, planta_p = con.execute(text("SELECT dados, planta FROM projetos WHERE id = :i"), {"i": p["id"]}).one()
     # sem cópia da planta no projeto: dobrava o banco e os backups
     assert "planta" not in (json.loads(dados_p) if isinstance(dados_p, str) else dados_p) and planta_p is None
+
+
+def test_lista_de_entregas_nao_faz_uma_consulta_por_entrega(c, nova_fabrica):
+    # bug (revisão): a lista buscava os ajudantes de cada entrega numa consulta separada (N+1)
+    from test_logistica import _entrega
+    from test_projetos import _rapido
+
+    _, h, _ = nova_fabrica(plano="fabrica")
+    ajudantes = [c.post("/api/equipe", headers=h, json={"nome": f"Ajudante {i}", "funcao": "ajudante"}).json()["id"]
+                 for i in range(2)]
+    motorista = c.post("/api/equipe", headers=h, json={"nome": "Motorista", "funcao": "motorista"}).json()["id"]
+
+    def contar():
+        with _sql() as comandos:
+            lista = c.get("/api/entregas", headers=h).json()
+        return len(comandos), lista
+
+    for n in range(6):
+        o = _rapido(c, h, [("Sala", 4, 5)])
+        c.patch(f"/api/orcamentos/{o['id']}/status", headers=h, json={"status": "aprovado"})
+        p = c.post("/api/projetos", headers=h, json={"orcamento_id": o["id"], "paineis": ["C1"]}).json()
+        r = c.post("/api/entregas", headers=h, json=_entrega([p], ajudantes=ajudantes, motorista_id=motorista))
+        assert r.status_code == 200, r.text
+        if n == 1:
+            com_duas, _ = contar()
+    com_seis, lista = contar()
+    assert com_seis == com_duas, f"{com_duas} consultas com 2 entregas, {com_seis} com 6"
+    assert lista[0]["ajudantes_nomes"] == ["Ajudante 0", "Ajudante 1"] and lista[0]["motorista"]["nome"] == "Motorista"
