@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..auth import Sessao, exigir, sessao_empresa
+from ..clientes import vincular
 from ..db import get_db
 from ..models import Orcamento, Projeto, Usuario, agora
 from ..resumo import resumir
@@ -27,6 +28,7 @@ class OrcamentoEntrada(BaseModel):
     area_m2: float = 0
     total: float = 0
     dados: dict = {}
+    cliente_id: int | None = None  # escolhido na lista; sem ele, acha ou cria pelo nome e telefone
 
 
 class StatusEntrada(BaseModel):
@@ -35,7 +37,7 @@ class StatusEntrada(BaseModel):
 
 def _resumo(o: Orcamento, autor: str | None = None) -> dict:
     return {
-        "id": o.id, "numero": o.numero, "cliente": o.cliente, "obra": o.obra, "cidade": o.cidade,
+        "id": o.id, "numero": o.numero, "cliente": o.cliente, "cliente_id": o.cliente_id, "obra": o.obra, "cidade": o.cidade,
         "telefone": o.telefone, "status": o.status, "area_m2": o.area_m2, "total": o.total, "autor": autor,
         "criado_em": o.criado_em.isoformat(), "atualizado_em": o.atualizado_em.isoformat(),
     }
@@ -77,8 +79,10 @@ def criar(dados: OrcamentoEntrada, sessao: Sessao = Depends(editar), db: Session
     for _tentativa in range(3):  # dois usuários salvando ao mesmo tempo podem disputar o mesmo número
         numero = (db.query(func.max(Orcamento.numero)).filter(Orcamento.empresa_id == sessao.empresa_id)
                   .scalar() or 0) + 1
+        cliente = vincular(db, sessao.empresa_id, dados.cliente, dados.telefone, dados.cidade, dados.cliente_id)
         o = Orcamento(empresa_id=sessao.empresa_id, numero=numero, criado_por_id=sessao.usuario.id,
-                      resumo=resumir(dados.dados), status_em=agora(), **dados.model_dump())
+                      resumo=resumir(dados.dados), status_em=agora(),
+                      **{**dados.model_dump(), "cliente_id": cliente.id if cliente else None})
         db.add(o)
         try:
             db.commit()
@@ -99,6 +103,8 @@ def atualizar(orcamento_id: int, dados: OrcamentoEntrada, sessao: Sessao = Depen
         o.status_em = agora()
     for k, v in dados.model_dump().items():
         setattr(o, k, v)
+    cliente = vincular(db, sessao.empresa_id, dados.cliente, dados.telefone, dados.cidade, dados.cliente_id)
+    o.cliente_id = cliente.id if cliente else None
     o.resumo = resumir(dados.dados)
     db.commit()
     return {**_resumo(o, _autor(db, o)), "dados": o.dados}

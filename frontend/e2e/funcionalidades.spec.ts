@@ -53,7 +53,7 @@ test("editar orçamento rápido: muda a medida, mantém o número", async ({ bro
   const antes = await (await api.get(`/api/orcamentos/${o.id}`)).json();
   const p = await abrir(browser, dono);
   await p.goto(`/orcamentos/${o.id}`);
-  await p.getByRole("link", { name: "Editar" }).click();
+  await p.getByRole("link", { name: "Editar", exact: true }).click();
   await expect(p.getByRole("heading", { name: /Editar orçamento #/ })).toBeVisible();
   await expect(p.getByLabel("Vão de Sala")).toHaveValue("4");
   await p.getByLabel("Vão de Sala").fill("5");
@@ -111,5 +111,42 @@ test("editar mantém os preços do orçamento e oferece os preços atuais", asyn
   expect(depois.total).toBeGreaterThan(antes.total);
   await api.put(`/api/sistemas/${id}`, { data: resto });
   await api.dispose();
+  await p.context().close();
+});
+
+test("orçamento: escolher cliente cadastrado preenche telefone e liga ao cadastro", async ({ browser, playwright }) => {
+  const api = await apiDo(playwright, dono);
+  const p = await abrir(browser, dono);
+  await p.goto("/orcamentos/rapido");
+  await p.locator("#r-cliente").fill("constr");
+  const sugestao = p.getByRole("option", { name: /Construtora Silva/ });
+  await expect(sugestao).toBeVisible();
+  await sugestao.click();
+  await expect(p.locator("#r-tel")).toHaveValue("(16) 99812-4410");
+  await expect(p.getByText("cliente cadastrado")).toBeVisible();
+  await p.getByLabel("Vão de Sala").fill("4");
+  await p.getByLabel("Largura de Sala").fill("5");
+  for (const n of ["Cozinha", "Quarto"]) await p.getByRole("button", { name: `Remover ${n}` }).click();
+  await p.getByRole("button", { name: "Salvar orçamento" }).click();
+  await expect(p).toHaveURL(/\/orcamentos\/\d+$/);
+  const salvo = await (await api.get(`/api/orcamentos/${p.url().split("/").pop()}`)).json();
+  const clientes = await (await api.get("/api/clientes?q=construtora")).json();
+  expect(clientes).toHaveLength(1); // não duplicou o cliente
+  expect(salvo.cliente_id).toBe(clientes[0].id);
+  await api.dispose();
+  await p.context().close();
+});
+
+test("ficha do cliente: histórico e novo orçamento já preenchido", async ({ browser }) => {
+  const p = await abrir(browser, dono);
+  await p.goto("/clientes");
+  await p.locator("#busca-clientes").fill("marcos");
+  await p.getByRole("link", { name: "Marcos Pereira" }).click();
+  await expect(p.getByRole("heading", { name: "Marcos Pereira" })).toBeVisible();
+  await expect(p.getByRole("link", { name: /^#\d{4}$/ }).first()).toBeVisible(); // orçamento
+  await expect(p.getByRole("link", { name: /^P-\d{4}$/ }).first()).toBeVisible(); // projeto
+  await p.getByRole("link", { name: "Novo orçamento para este cliente" }).click();
+  await expect(p.locator("#r-cliente")).toHaveValue("Marcos Pereira");
+  await expect(p.getByText("cliente cadastrado")).toBeVisible();
   await p.context().close();
 });

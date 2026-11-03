@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { CampoCliente } from "../components/CampoCliente";
 import { CondicoesOrcamento } from "../components/CondicoesOrcamento";
 import { TipoOrcamento } from "../components/TipoOrcamento";
 import { api } from "../lib/api";
 import { num, numeroOrcamento } from "../lib/formato";
 import { atualizarPrecos, montarItens, precosMudaram, sistemasParaEditar } from "../lib/orcamento";
-import type { Comodo, Configuracao, DadosOrcamento, OpcoesOrcamento, OrcamentoCompleto, Paginacao, Sistema } from "../lib/tipos";
+import type { ClienteDoOrcamento, Comodo, Configuracao, DadosOrcamento, OpcoesOrcamento, OrcamentoCompleto, Paginacao, Sistema } from "../lib/tipos";
 
 interface Linha {
   id: string;
@@ -26,9 +27,11 @@ const texto = (v: number) => (v ? String(v).replace(".", ",") : "");
  */
 export function OrcamentoRapido({ existente }: { existente?: OrcamentoCompleto }) {
   const navegar = useNavigate();
+  // "Novo orçamento para este cliente", da ficha do cliente
+  const doCliente = (useLocation().state as { cliente?: { id: number; nome: string; telefone: string; cidade: string } } | null)?.cliente;
   const [sistemas, setSistemas] = useState<Sistema[]>([]);
   const [config, setConfig] = useState<Configuracao | null>(null);
-  const [cliente, setCliente] = useState({ cliente: "", obra: "", cidade: "", telefone: "" });
+  const [cliente, setCliente] = useState<ClienteDoOrcamento>({ cliente: "", obra: "", cidade: "", telefone: "" });
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [paginacao, setPaginacao] = useState<Paginacao | null>(null);
   const [calculando, setCalculando] = useState(false);
@@ -46,7 +49,8 @@ export function OrcamentoRapido({ existente }: { existente?: OrcamentoCompleto }
       setAtuais({ config: c, sistemas: ativos });
       if (existente) {
         const d = existente.dados;
-        setCliente({ cliente: existente.cliente, obra: existente.obra, cidade: existente.cidade, telefone: existente.telefone });
+        setCliente({ cliente: existente.cliente, obra: existente.obra, cidade: existente.cidade, telefone: existente.telefone,
+          cliente_id: existente.cliente_id });
         setSistemas(sistemasParaEditar(d.sistemas, ativos));
         setConfig(d.config);
         setOpcoes(d.opcoes);
@@ -64,6 +68,9 @@ export function OrcamentoRapido({ existente }: { existente?: OrcamentoCompleto }
         return;
       }
       setSistemas(ativos);
+      if (doCliente) {
+        setCliente({ cliente: doCliente.nome, telefone: doCliente.telefone, cidade: doCliente.cidade, obra: "", cliente_id: doCliente.id });
+      }
       const padrao = ativos.find((x) => x.altura_cm === 16)?.id ?? ativos[0]?.id ?? 0;
       setLinhas([novaLinha(padrao, "Sala"), novaLinha(padrao, "Cozinha"), novaLinha(padrao, "Quarto")]);
       setConfig(c);
@@ -175,7 +182,7 @@ export function OrcamentoRapido({ existente }: { existente?: OrcamentoCompleto }
       <section className="bloco formulario">
         <h2>Cliente</h2>
         <div className="grade-2">
-          <label>Cliente *<input id="r-cliente" value={cliente.cliente} onChange={(e) => setCliente({ ...cliente, cliente: e.target.value })} placeholder="Nome ou empresa" /></label>
+          <label>Cliente *<CampoCliente id="r-cliente" valor={cliente} aoMudar={setCliente} /></label>
           <label>Telefone / WhatsApp<input id="r-tel" value={cliente.telefone} onChange={(e) => setCliente({ ...cliente, telefone: e.target.value })} placeholder="(00) 00000-0000" /></label>
           <label>Obra<input id="r-obra" value={cliente.obra} onChange={(e) => setCliente({ ...cliente, obra: e.target.value })} placeholder="Ex.: Sobrado Silva" /></label>
           <label>Cidade<input id="r-cidade" value={cliente.cidade} onChange={(e) => setCliente({ ...cliente, cidade: e.target.value })} placeholder="Cidade - UF" /></label>

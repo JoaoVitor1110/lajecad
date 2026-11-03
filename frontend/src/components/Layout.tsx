@@ -17,6 +17,7 @@ interface Link {
 const LINKS_FABRICA: Link[] = [
   { para: "/", rotulo: "Painel", fim: true },
   { para: "/orcamentos", rotulo: "Orçamentos" },
+  { para: "/clientes", rotulo: "Clientes" },
   { para: "/projetos", rotulo: "Projetos (OF)" },
   { para: "/logistica", rotulo: "Logística" },
 ];

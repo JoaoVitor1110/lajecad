@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { CampoCliente } from "../components/CampoCliente";
 import { CondicoesOrcamento } from "../components/CondicoesOrcamento";
 import { TipoOrcamento } from "../components/TipoOrcamento";
 import { PlantaSVG, type EstiloAmbiente } from "../components/PlantaSVG";
@@ -7,7 +8,7 @@ import { api } from "../lib/api";
 import { corSistema, num, numeroOrcamento } from "../lib/formato";
 import { atualizarPrecos, montarItens, precosMudaram, sistemasParaEditar } from "../lib/orcamento";
 import type {
-  Configuracao, DadosOrcamento, Direcao, OpcoesOrcamento, OrcamentoCompleto, Paginacao, Planta, Sistema,
+  ClienteDoOrcamento, Configuracao, DadosOrcamento, Direcao, OpcoesOrcamento, OrcamentoCompleto, Paginacao, Planta, Sistema,
 } from "../lib/tipos";
 
 const ETAPAS = ["Cliente", "Projeto", "Lajes", "Paginação", "Orçamento"];
@@ -25,7 +26,7 @@ export function NovoOrcamento({ existente }: { existente?: OrcamentoCompleto }) 
   const [sistemas, setSistemas] = useState<Sistema[]>([]);
   const [config, setConfig] = useState<Configuracao | null>(null);
 
-  const [cliente, setCliente] = useState({ cliente: "", obra: "", cidade: "", telefone: "" });
+  const [cliente, setCliente] = useState<ClienteDoOrcamento>({ cliente: "", obra: "", cidade: "", telefone: "" });
   const [planta, setPlanta] = useState<Planta | null>(null);
   const [escolhas, setEscolhas] = useState<Record<string, Escolha>>({});
   const [sistemaPadrao, setSistemaPadrao] = useState<number>(0);
@@ -45,7 +46,8 @@ export function NovoOrcamento({ existente }: { existente?: OrcamentoCompleto }) 
       setSistemaPadrao(ativos.find((x) => x.altura_cm === 16)?.id ?? ativos[0]?.id ?? 0);
       if (existente && existente.dados.planta) {
         const d = existente.dados;
-        setCliente({ cliente: existente.cliente, obra: existente.obra, cidade: existente.cidade, telefone: existente.telefone });
+        setCliente({ cliente: existente.cliente, obra: existente.obra, cidade: existente.cidade, telefone: existente.telefone,
+          cliente_id: existente.cliente_id });
         setSistemas(sistemasParaEditar(d.sistemas, ativos));
         setConfig(d.config);
         setOpcoes(d.opcoes);
@@ -180,7 +182,7 @@ export function NovoOrcamento({ existente }: { existente?: OrcamentoCompleto }) 
           <div className="grade-2">
             <label>
               Cliente *
-              <input id="cli-nome" value={cliente.cliente} onChange={(e) => setCliente({ ...cliente, cliente: e.target.value })} placeholder="Nome ou empresa" />
+              <CampoCliente id="cli-nome" valor={cliente} aoMudar={setCliente} />
             </label>
             <label>
               Telefone / WhatsApp

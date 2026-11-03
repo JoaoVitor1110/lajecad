@@ -102,14 +102,14 @@ test("celular: as tabelas do painel mostram a situação inteira", async ({ brow
 test("celular: nenhuma tela tem rolagem lateral", async ({ browser }) => {
   // bugs: tabelas da proposta, abas e cabeçalho do documento empurravam a página para os lados
   const p = await abrir(browser, CELULAR);
-  const rotas = ["/", "/orcamentos", "/orcamentos/rapido", "/orcamentos/novo", "/projetos", "/logistica", "/logistica/frota", "/sistemas", "/configuracoes", "/usuarios", "/conta"];
+  const rotas = ["/", "/orcamentos", "/clientes", "/orcamentos/rapido", "/orcamentos/novo", "/projetos", "/logistica", "/logistica/frota", "/sistemas", "/configuracoes", "/usuarios", "/conta"];
   for (const rota of rotas) {
     await p.goto(rota);
     await p.waitForLoadState("networkidle");
     expect(await larguraDaPagina(p), rota).toBeLessThanOrEqual(390);
   }
   // telas com documento: abre o primeiro de cada lista
-  for (const [lista, link] of [["/orcamentos", ".tabela a[href^='/orcamentos/']"], ["/projetos", ".tabela a[href^='/projetos/']"], ["/logistica", ".entrega-linha"]]) {
+  for (const [lista, link] of [["/clientes", ".tabela a[href^='/clientes/']"], ["/orcamentos", ".tabela a[href^='/orcamentos/']"], ["/projetos", ".tabela a[href^='/projetos/']"], ["/logistica", ".entrega-linha"]]) {
     await p.goto(lista);
     await p.locator(link).first().click();
     await p.waitForLoadState("networkidle");

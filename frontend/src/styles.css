@@ -195,6 +195,17 @@ label.check input { width: auto; }
 .bloco-erro { background: var(--superficie); border: 1px solid var(--perigo); border-radius: var(--raio); padding: 10px 14px; }
 .aviso { background: var(--alerta-fundo); color: var(--alerta-texto); padding: 8px 12px; border-radius: var(--raio); margin: 0; font-size: 13px; }
 .avisos { display: flex; flex-direction: column; gap: 6px; }
+.campo-cliente { position: relative; }
+.campo-cliente-ok { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--sucesso); pointer-events: none; }
+.campo-cliente-lista { position: absolute; z-index: 15; left: 0; right: 0; top: calc(100% + 4px); list-style: none; margin: 0; padding: 4px;
+  background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12); }
+.campo-cliente-lista li { display: flex; flex-direction: column; padding: 7px 10px; border-radius: 4px; cursor: pointer; color: var(--texto); }
+.campo-cliente-lista li[aria-selected="true"] { background: var(--superficie-2); }
+.campo-cliente-lista .sub { font-size: 12px; margin: 0; }
+.link-titulo { color: inherit; }
+.link-titulo:hover { color: var(--acento); }
+.kpis-cliente { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.historico-cliente { margin-top: 16px; }
 .linha-aviso { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sucesso { color: var(--sucesso); margin: 0; font-weight: 500; }
 

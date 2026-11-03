@@ -80,7 +80,7 @@ export function OrcamentoDetalhe() {
             <Link to="/orcamentos">Orçamentos</Link> / {numero} · {rapido ? "orçamento rápido" : "pela planta"}
             {o.autor && ` · por ${o.autor}`}
           </p>
-          <h1>{o.cliente}</h1>
+          <h1>{o.cliente_id ? <Link to={`/clientes/${o.cliente_id}`} className="link-titulo">{o.cliente}</Link> : o.cliente}</h1>
         </div>
         <div className="acoes">
           {editavel && !temProjetoAtivo ? (

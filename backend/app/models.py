@@ -95,6 +95,23 @@ class Configuracao(Base):
     dados: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
+class Cliente(Base):
+    """Cliente da fábrica. O orçamento guarda a própria cópia do nome e do telefone (a proposta não muda se o cadastro
+    mudar depois) e aponta para cá para juntar o histórico."""
+
+    __tablename__ = "clientes"
+    __table_args__ = (Index("ix_clientes_empresa_nome", "empresa_id", "nome"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id", name="fk_clientes_empresa"))
+    nome: Mapped[str] = mapped_column(String(160))
+    telefone: Mapped[str] = mapped_column(String(40), default="")
+    email: Mapped[str] = mapped_column(String(160), default="")
+    cidade: Mapped[str] = mapped_column(String(120), default="")
+    observacoes: Mapped[str] = mapped_column(String(2000), default="")
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
 class Orcamento(Base):
     __tablename__ = "orcamentos"
     __table_args__ = (
@@ -107,6 +124,8 @@ class Orcamento(Base):
     numero: Mapped[int] = mapped_column(Integer)  # sequência própria de cada fábrica
     criado_por_id: Mapped[int | None] = mapped_column(
         ForeignKey("usuarios.id", name="fk_orcamentos_usuario", ondelete="SET NULL"))
+    cliente_id: Mapped[int | None] = mapped_column(
+        ForeignKey("clientes.id", name="fk_orcamentos_cliente", ondelete="SET NULL"), index=True)
     cliente: Mapped[str] = mapped_column(String(160))
     obra: Mapped[str] = mapped_column(String(200), default="")
     cidade: Mapped[str] = mapped_column(String(120), default="")

@@ -9,7 +9,8 @@ from .backup import iniciar_agendador
 from .config import APP_NAME, BACKUP_AUTOMATICO, MODO_DESENVOLVIMENTO, STATIC_DIR, problemas_de_seguranca
 from .db import SessionLocal
 from .migracoes import migrar
-from .routers import admin, auth, cadastros, empresa, logistica, orcamentos, painel, projeto, projetos, usuarios
+from .routers import (admin, auth, cadastros, clientes, empresa, logistica, orcamentos, painel, projeto, projetos,
+                      usuarios)
 from .seed import garantir_superadmin
 
 
@@ -40,6 +41,7 @@ app.include_router(painel.router)
 app.include_router(projetos.router)
 app.include_router(empresa.router)
 app.include_router(logistica.router)
+app.include_router(clientes.router)
 
 
 @app.get("/api/saude")

@@ -104,6 +104,7 @@ export interface OrcamentoResumo {
   numero: number;
   autor: string | null;
   cliente: string;
+  cliente_id?: number | null;
   obra: string;
   cidade: string;
   telefone: string;
@@ -401,4 +402,36 @@ export interface PreviaCarga {
   peso_kg: number;
   area_m2: number;
   avisos: string[];
+}
+
+export interface Cliente {
+  id: number;
+  nome: string;
+  telefone: string;
+  email: string;
+  cidade: string;
+  observacoes: string;
+  criado_em: string;
+}
+
+export interface ClienteResumo extends Cliente {
+  orcamentos: number;
+  vendido: number;
+  ultimo_orcamento: string | null;
+}
+
+export interface ClienteCompleto extends Cliente {
+  resumo: { orcamentos: number; aprovados: number; vendido: number; area_vendida_m2: number };
+  orcamentos: { id: number; numero: number; obra: string; status: Status; area_m2: number; total: number; criado_em: string }[];
+  projetos: { id: number; numero: number; orcamento_id: number; status: StatusProjeto; area_m2: number; criado_em: string }[];
+  entregas: { id: number; numero: number; status: StatusEntrega; data: string; peso_kg: number }[];
+}
+
+/** Dados do cliente digitados no orçamento; cliente_id quando foi escolhido na lista de clientes. */
+export interface ClienteDoOrcamento {
+  cliente: string;
+  obra: string;
+  cidade: string;
+  telefone: string;
+  cliente_id?: number | null;
 }
