@@ -12,9 +12,10 @@ export function Orcamentos() {
   const [lista, setLista] = useState<OrcamentoResumo[] | null>(null);
   const [filtro, setFiltro] = useState<Status | "todos">("todos");
   const [busca, setBusca] = useState("");
+  const [erro, setErro] = useState("");
 
   useEffect(() => {
-    api.get<OrcamentoResumo[]>("/api/orcamentos").then(setLista).catch(() => setLista([]));
+    api.get<OrcamentoResumo[]>("/api/orcamentos").then(setLista).catch((e) => setErro(e.message));
   }, []);
 
   const termo = busca.trim().toLowerCase();
@@ -29,10 +30,11 @@ export function Orcamentos() {
       <header className="topo">
         <div>
           <h1>Orçamentos</h1>
-          <p className="sub">{lista ? `${lista.length} no total` : "Carregando…"}</p>
+          <p className="sub">{lista ? `${lista.length} no total` : erro ? "Não foi possível carregar" : "Carregando…"}</p>
         </div>
         {pode("orcamentos.editar") && <Link to="/orcamentos/rapido" className="botao primario">Novo orçamento</Link>}
       </header>
+      {erro && <p className="erro bloco-erro">{erro}</p>}
       <div className="filtros">
         <div className="abas">
           {FILTROS.map((f) => (

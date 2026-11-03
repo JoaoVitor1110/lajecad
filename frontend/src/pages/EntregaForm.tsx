@@ -41,10 +41,12 @@ export function EntregaForm() {
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const pedido = useRef(0);
+  const [daEntrega, setDaEntrega] = useState<Set<number>>(new Set());
 
   useEffect(() => {
-    api.get<Veiculo[]>("/api/veiculos").then((v) => setVeiculos(v.filter((x) => x.ativo)));
-    api.get<MembroEquipe[]>("/api/equipe").then((m) => setEquipe(m.filter((x) => x.ativo)));
+    // todos, inclusive os desativados: a entrega sendo editada pode usar um que saiu depois (filtrado na lista abaixo)
+    api.get<Veiculo[]>("/api/veiculos").then(setVeiculos).catch((e) => setErro(e.message));
+    api.get<MembroEquipe[]>("/api/equipe").then(setEquipe).catch((e) => setErro(e.message));
     api.get<ProjetoAProgramar[]>("/api/logistica/a-programar").then(async (fila) => {
       if (editando) {
         const e = await api.get<EntregaCompleta>(`/api/entregas/${id}`);
@@ -55,6 +57,7 @@ export function EntregaForm() {
         setVeiculoId(e.veiculo_id ?? "");
         setMotoristaId(e.motorista_id ?? "");
         setAjudantes(e.ajudantes);
+        setDaEntrega(new Set([e.veiculo_id, e.motorista_id, ...e.ajudantes].filter((x): x is number => !!x)));
         setEndereco({ ...ENDERECO_VAZIO, ...e.endereco });
         setContato({ nome: e.contato_nome, telefone: e.contato_telefone });
         setLevar(e.levar);
@@ -130,8 +133,11 @@ export function EntregaForm() {
   }
 
   const veiculo = veiculos.find((v) => v.id === veiculoId);
-  const motoristas = equipe.filter((m) => m.funcao === "motorista");
-  const ajudantesLista = equipe.filter((m) => m.funcao === "ajudante");
+  // ativos, mais os que esta entrega já usava (senão o select mostraria "Definir depois" e o nome sumiria)
+  const veiculosLista = veiculos.filter((v) => v.ativo || (daEntrega.has(v.id) && v.id === veiculoId));
+  const disponivel = (m: MembroEquipe) => m.ativo || daEntrega.has(m.id);
+  const motoristas = equipe.filter((m) => m.funcao === "motorista" && disponivel(m));
+  const ajudantesLista = equipe.filter((m) => m.funcao === "ajudante" && disponivel(m));
   const pct = veiculo?.capacidade_kg && previa ? Math.min(100, (previa.peso_kg / veiculo.capacidade_kg) * 100) : 0;
   const acima = !!(veiculo?.capacidade_kg && previa && previa.peso_kg > veiculo.capacidade_kg);
   const alternarProjeto = (pid: number) => setProjetos(projetos.includes(pid) ? projetos.filter((x) => x !== pid) : [...projetos, pid]);
@@ -186,7 +192,7 @@ export function EntregaForm() {
                 Veículo
                 <select id="ent-veiculo" value={veiculoId} onChange={(e) => setVeiculoId(e.target.value ? Number(e.target.value) : "")}>
                   <option value="">Definir depois</option>
-                  {veiculos.map((v) => <option key={v.id} value={v.id}>{v.nome}{v.placa && ` · ${v.placa}`}{v.capacidade_kg ? ` · ${peso(v.capacidade_kg)}` : ""}</option>)}
+                  {veiculosLista.map((v) => <option key={v.id} value={v.id}>{v.nome}{v.placa && ` · ${v.placa}`}{v.capacidade_kg ? ` · ${peso(v.capacidade_kg)}` : ""}</option>)}
                 </select>
               </label>
               <label>
@@ -208,7 +214,7 @@ export function EntregaForm() {
                 ))}
               </fieldset>
             )}
-            {veiculos.length === 0 && <p className="sub">Cadastre veículos, motoristas e ajudantes em <Link to="/logistica/frota">Frota & equipe</Link>.</p>}
+            {veiculosLista.length === 0 && <p className="sub">Cadastre veículos, motoristas e ajudantes em <Link to="/logistica/frota">Frota & equipe</Link>.</p>}
           </section>
 
           <section className="bloco formulario">

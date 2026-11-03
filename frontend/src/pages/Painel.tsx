@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { GraficoColunas } from "../components/GraficoColunas";
 import { api } from "../lib/api";
@@ -51,17 +51,20 @@ export function Painel() {
   const [d, setD] = useState<DadosPainel | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
+  const pedido = useRef(0);
 
   useEffect(() => {
+    const meu = ++pedido.current; // trocar de período rápido: só a resposta do último vale
     setCarregando(true);
     api
       .get<DadosPainel>(`/api/painel?dias=${dias}`)
       .then((r) => {
+        if (meu !== pedido.current) return;
         setD(r);
         setErro("");
       })
-      .catch((e) => setErro(e.message))
-      .finally(() => setCarregando(false));
+      .catch((e) => meu === pedido.current && setErro(e.message))
+      .finally(() => meu === pedido.current && setCarregando(false));
     try {
       localStorage.setItem(CHAVE_PERIODO, String(dias));
     } catch {

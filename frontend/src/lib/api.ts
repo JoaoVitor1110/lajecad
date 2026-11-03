@@ -43,6 +43,11 @@ async function requisicao<T>(metodo: string, caminho: string, corpo?: unknown): 
     try {
       const dados = await resp.json();
       if (typeof dados.detail === "string") mensagem = dados.detail;
+      // validação do FastAPI: [{loc: ["body", "campo"], msg: "..."}]
+      else if (Array.isArray(dados.detail) && dados.detail[0]?.msg) {
+        const { loc, msg } = dados.detail[0];
+        mensagem = `Valor inválido em ${(loc ?? []).slice(1).join(" › ") || "dados"}: ${msg}`;
+      }
     } catch {
       /* resposta sem JSON */
     }

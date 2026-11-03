@@ -16,10 +16,11 @@ export function Projetos() {
   const [lista, setLista] = useState<ProjetoResumo[] | null>(null);
   const [cota, setCota] = useState<Cota | null>(null);
   const [filtro, setFiltro] = useState<(typeof FILTROS)[number]>("abertos");
+  const [erro, setErro] = useState("");
 
   useEffect(() => {
-    api.get<ProjetoResumo[]>("/api/projetos").then(setLista);
-    api.get<Cota>("/api/projetos/cota").then(setCota);
+    api.get<ProjetoResumo[]>("/api/projetos").then(setLista).catch((e) => setErro(e.message));
+    api.get<Cota>("/api/projetos/cota").then(setCota).catch(() => {}); // a cota é só um detalhe do topo
   }, []);
 
   const visiveis = (lista ?? []).filter((p) =>
@@ -43,9 +44,10 @@ export function Projetos() {
           <button key={f} className={filtro === f ? "ativo" : ""} onClick={() => setFiltro(f)}>{ROTULO_FILTRO[f]}</button>
         ))}
       </div>
+      {erro && <p className="erro bloco-erro">{erro}</p>}
       <section className="bloco">
         {!lista ? (
-          <p className="carregando">Carregando…</p>
+          erro ? null : <p className="carregando">Carregando…</p>
         ) : visiveis.length === 0 ? (
           <p className="vazio">
             {lista.length === 0 ? "Nenhum projeto emitido ainda. Abra um orçamento aprovado e clique em Emitir projeto." : "Nenhum projeto nesta situação."}

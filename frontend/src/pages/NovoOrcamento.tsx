@@ -60,7 +60,7 @@ export function NovoOrcamento({ existente }: { existente?: OrcamentoCompleto }) 
       setSistemas(ativos);
       setConfig(c);
       setOpcoes((o) => ({ ...o, margem_pct: c.comercial.margem_padrao }));
-    });
+    }).catch((e) => setErro(`Não foi possível carregar os sistemas e preços: ${e.message}`));
   }, [existente]);
 
   const mudouPreco = !!existente && !!atuais && !!config && precosMudaram(config, sistemas, atuais.config, atuais.sistemas);
@@ -122,6 +122,10 @@ export function NovoOrcamento({ existente }: { existente?: OrcamentoCompleto }) 
 
   const salvar = () =>
     executar(async () => {
+      if (!cliente.cliente.trim()) {
+        setEtapa(0);
+        throw new Error("Informe o nome do cliente.");
+      }
       const dados: DadosOrcamento = {
         tipo: "planta",
         planta: planta!, paginacao: paginacao!, sistemas, opcoes, itens: calculo!.itens, subtotal: calculo!.subtotal,

@@ -33,7 +33,8 @@ export function OrcamentoDetalhe() {
   useEffect(() => {
     if (!comProjetos || !o) return;
     const ativos = o.situacao.projetos.filter((p) => p.status !== "cancelado");
-    Promise.all(ativos.map((p) => api.get<ProjetoCompleto>(`/api/projetos/${p.id}`))).then(setProjetos);
+    Promise.all(ativos.map((p) => api.get<ProjetoCompleto>(`/api/projetos/${p.id}`))).then(setProjetos)
+      .catch((e) => setErro(e.message));
   }, [comProjetos, o]);
 
   if (erro) return <p className="erro bloco-erro">{erro}</p>;
@@ -196,8 +197,8 @@ export function OrcamentoDetalhe() {
                 <tr><th>Descrição</th><th className="dir">Qtd.</th><th>Un.</th><th className="dir">Preço</th><th className="dir">Total</th></tr>
               </thead>
               <tbody>
-                {dados.itens.map((i) => (
-                  <tr key={i.descricao}>
+                {dados.itens.map((i, n) => (
+                  <tr key={n}>
                     <td>{i.descricao}</td>
                     <td className="dir num">{num(i.quantidade)}</td>
                     <td>{i.unidade}</td>

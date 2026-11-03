@@ -17,8 +17,9 @@ export function Frota() {
   const [msg, setMsg] = useState({ ok: "", erro: "" });
 
   const carregar = () => {
-    api.get<Veiculo[]>("/api/veiculos").then(setVeiculos);
-    api.get<MembroEquipe[]>("/api/equipe").then(setEquipe);
+    const falhou = (e: Error) => setMsg({ ok: "", erro: e.message });
+    api.get<Veiculo[]>("/api/veiculos").then(setVeiculos).catch(falhou);
+    api.get<MembroEquipe[]>("/api/equipe").then(setEquipe).catch(falhou);
   };
   useEffect(carregar, []);
 

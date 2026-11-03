@@ -20,18 +20,18 @@ export function CampoCliente({ id, valor, aoMudar }: Props) {
 
   useEffect(() => {
     const termo = valor.cliente.trim();
+    const meu = ++pedido.current; // descarta a busca em andamento, inclusive quando o campo fica vazio
     if (termo.length < 2 || valor.cliente_id) {
       setSugestoes([]);
       return;
     }
-    const meu = ++pedido.current;
     const t = setTimeout(() => {
       api.get<ClienteResumo[]>(`/api/clientes?q=${encodeURIComponent(termo)}&limite=8`).then((r) => {
         if (meu === pedido.current) {
           setSugestoes(r);
           setDestaque(0);
         }
-      }).catch(() => setSugestoes([]));
+      }).catch(() => meu === pedido.current && setSugestoes([]));
     }, 250);
     return () => clearTimeout(t);
   }, [valor.cliente, valor.cliente_id]);

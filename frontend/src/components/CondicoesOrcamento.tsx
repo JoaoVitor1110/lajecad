@@ -9,8 +9,8 @@ export function CondicoesOrcamento({ opcoes, setOpcoes, calculo, catalogo = [] }
   calculo: ReturnType<typeof montarItens>;
   catalogo?: ItemCatalogo[];
 }) {
-  const numero = (campo: keyof OpcoesOrcamento) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setOpcoes({ ...opcoes, [campo]: Math.max(0, Number(e.target.value) || 0) });
+  const numero = (campo: keyof OpcoesOrcamento, maximo = Infinity) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setOpcoes({ ...opcoes, [campo]: Math.min(maximo, Math.max(0, Number(e.target.value) || 0)) });
   const marcar = (campo: keyof OpcoesOrcamento) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setOpcoes({ ...opcoes, [campo]: e.target.checked });
 
@@ -46,7 +46,7 @@ export function CondicoesOrcamento({ opcoes, setOpcoes, calculo, catalogo = [] }
         <div className="grade-3">
           <label>Distância (km)<input id="op-km" type="number" min={0} value={opcoes.distancia_km} onChange={numero("distancia_km")} /></label>
           <label>Margem (%)<input id="op-margem" type="number" min={0} value={opcoes.margem_pct} onChange={numero("margem_pct")} /></label>
-          <label>Desconto (%)<input id="op-desc" type="number" min={0} max={100} value={opcoes.desconto_pct} onChange={numero("desconto_pct")} /></label>
+          <label>Desconto (%)<input id="op-desc" type="number" min={0} max={100} value={opcoes.desconto_pct} onChange={numero("desconto_pct", 100)} /></label>
         </div>
         <dl className="totais">
           <div><dt>Subtotal</dt><dd className="num">{brl(calculo.subtotal)}</dd></div>
@@ -80,7 +80,8 @@ function Adicionais({ opcoes, setOpcoes, catalogo, area }: {
         }]
       : lista.filter((a) => a.catalogo_id !== c.id));
   const ativos = catalogo.filter((c) => c.ativo || doCatalogo(c));
-  const soltos = lista.filter((a) => !a.catalogo_id);
+  // avulsos, e também os de um item que saiu do catálogo (continuam cobrados: precisam aparecer para poder tirar)
+  const soltos = lista.filter((a) => !a.catalogo_id || !catalogo.some((c) => c.id === a.catalogo_id));
   const qtd = (a: ItemAdicional) => (a.fator !== undefined ? centavos(area * a.fator) : a.quantidade);
 
   return (

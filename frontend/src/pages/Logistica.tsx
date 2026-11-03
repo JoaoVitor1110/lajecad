@@ -17,10 +17,11 @@ export function Logistica() {
   const [fila, setFila] = useState<ProjetoAProgramar[] | null>(null);
   const [entregas, setEntregas] = useState<EntregaResumo[] | null>(null);
   const [marcados, setMarcados] = useState<Set<number>>(new Set());
+  const [erro, setErro] = useState("");
 
   useEffect(() => {
-    api.get<ProjetoAProgramar[]>("/api/logistica/a-programar").then(setFila);
-    api.get<EntregaResumo[]>("/api/entregas").then(setEntregas);
+    api.get<ProjetoAProgramar[]>("/api/logistica/a-programar").then(setFila).catch((e) => setErro(e.message));
+    api.get<EntregaResumo[]>("/api/entregas").then(setEntregas).catch((e) => setErro(e.message));
   }, []);
 
   const editavel = pode("logistica.editar");
@@ -56,6 +57,7 @@ export function Logistica() {
         </div>
       </header>
 
+      {erro && <p className="erro bloco-erro">{erro}</p>}
       <div className="abas">
         {ABAS.map((a) => (
           <button key={a.id} className={aba === a.id ? "ativo" : ""} onClick={() => setAba(a.id)}>

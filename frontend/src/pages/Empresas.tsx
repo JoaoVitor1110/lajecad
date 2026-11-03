@@ -27,7 +27,7 @@ export function Empresas() {
   const [erro, setErro] = useState("");
   const [busca, setBusca] = useState("");
 
-  const carregar = () => api.get<EmpresaResumo[]>("/api/admin/empresas").then(setLista);
+  const carregar = () => api.get<EmpresaResumo[]>("/api/admin/empresas").then(setLista).catch((e) => setErro(e.message));
   useEffect(() => {
     carregar();
   }, []);

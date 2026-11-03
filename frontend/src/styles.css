@@ -586,3 +586,4 @@ button.link:hover { text-decoration: underline; border: 0; }
 .form-assinar > p { grid-column: 1 / -1; margin: 0; }
 @media (max-width: 720px) { .form-assinar { grid-template-columns: 1fr; } }
 @media print { .faixa-assinatura { display: none !important; } }
+.sem-conexao { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; min-height: 100vh; }

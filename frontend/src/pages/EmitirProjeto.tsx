@@ -21,7 +21,7 @@ export function EmitirProjeto() {
       setO(r);
       setMarcados(new Set(r.dados.paginacao.paineis.filter((p) => !(p.id in r.situacao.paineis_emitidos)).map((p) => p.id)));
     }).catch((e) => setErro(e.message));
-    api.get<Cota>("/api/projetos/cota").then(setCota);
+    api.get<Cota>("/api/projetos/cota").then(setCota).catch(() => {}); // sem a cota a tela funciona (o servidor confere)
   }, [id]);
 
   if (!o) return erro ? <p className="erro bloco-erro">{erro}</p> : <p className="carregando">Carregando…</p>;

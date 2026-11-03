@@ -1,7 +1,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, defer
@@ -27,15 +27,22 @@ editar = exigir("orcamentos.editar")
 
 
 class OrcamentoEntrada(BaseModel):
-    cliente: str
-    obra: str = ""
-    cidade: str = ""
-    telefone: str = ""
+    cliente: str = Field(max_length=160)
+    obra: str = Field(default="", max_length=160)
+    cidade: str = Field(default="", max_length=120)
+    telefone: str = Field(default="", max_length=40)
     status: Status = "rascunho"
-    area_m2: float = 0
-    total: float = 0
+    area_m2: float = Field(default=0, ge=0)
+    total: float = Field(default=0, ge=0)
     dados: dict = {}
     cliente_id: int | None = None  # escolhido na lista; sem ele, acha ou cria pelo nome e telefone
+
+    @field_validator("cliente")
+    @classmethod
+    def _cliente(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Informe o nome do cliente.")
+        return v.strip()
 
     @field_validator("total")
     @classmethod

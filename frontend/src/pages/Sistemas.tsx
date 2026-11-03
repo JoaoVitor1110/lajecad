@@ -20,6 +20,9 @@ const CAMPOS: Campo[] = [
   { chave: "peso_bloco_kg", rotulo: "Bloco (kg/un)", tipo: "numero", passo: "0.01" },
 ];
 
+// medidas que não podem ser zero (o servidor recusa: zero travava o cálculo)
+const POSITIVOS = CAMPOS.filter((c) => ["altura_cm", "intereixo_m", "comp_bloco_m", "vao_max_m"].includes(c.chave));
+
 const NOVO: Omit<Sistema, "id"> = {
   nome: "Novo sistema", altura_cm: 16, enchimento: "EPS", intereixo_m: 0.42, comp_bloco_m: 1, consumo_concreto_m3m2: 0.065,
   vao_max_m: 5, preco_vigota_m: 0, preco_bloco_un: 0, peso_vigota_kg_m: 10.5, peso_bloco_kg: 0.35, ativo: 1,
@@ -30,11 +33,35 @@ export function Sistemas() {
   const [lista, setLista] = useState<Sistema[]>([]);
   const [editados, setEditados] = useState<Set<number>>(new Set());
   const [msg, setMsg] = useState("");
+  const [erro, setErro] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const [carregado, setCarregado] = useState(false);
 
-  const carregar = () => api.get<Sistema[]>("/api/sistemas").then((s) => setLista(s.filter((x) => x.ativo)));
+  /** Busca a lista do servidor mantendo o que foi editado e ainda não salvo. */
+  const carregar = async (pendentes: Sistema[] = []) => {
+    const s = await api.get<Sistema[]>("/api/sistemas");
+    const locais = new Map(pendentes.map((x) => [x.id, x]));
+    setLista(s.filter((x) => x.ativo).map((x) => locais.get(x.id) ?? x));
+    setCarregado(true);
+  };
   useEffect(() => {
-    carregar();
+    carregar().catch((e) => setErro(e.message));
   }, []);
+
+  const pendentes = () => lista.filter((s) => editados.has(s.id));
+
+  async function acao(fn: () => Promise<string>) {
+    setOcupado(true);
+    setErro("");
+    setMsg("");
+    try {
+      setMsg(await fn());
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
 
   function alterar(id: number, campo: Campo, valor: string) {
     setLista(lista.map((s) => (s.id === id ? { ...s, [campo.chave]: campo.tipo === "numero" ? Number(valor) : valor } : s)));
@@ -42,21 +69,38 @@ export function Sistemas() {
     setMsg("");
   }
 
-  async function salvar() {
-    await Promise.all(lista.filter((s) => editados.has(s.id)).map(({ id, ...resto }) => api.put(`/api/sistemas/${id}`, resto)));
-    setEditados(new Set());
-    setMsg("Preços salvos. Os próximos orçamentos já usam os novos valores.");
-  }
+  const salvar = () => acao(async () => {
+    for (const s of pendentes()) {
+      const zerado = POSITIVOS.find((c) => !(Number(s[c.chave]) > 0));
+      if (zerado) throw new Error(`${zerado.rotulo} de ${s.nome} precisa ser maior que zero.`);
+    }
+    // um por vez: se um falhar, os anteriores já foram salvos e saem da lista de pendentes
+    const restantes = new Set(editados);
+    try {
+      for (const { id, ...resto } of pendentes()) {
+        await api.put(`/api/sistemas/${id}`, resto);
+        restantes.delete(id);
+      }
+    } finally {
+      setEditados(restantes);
+    }
+    return "Preços salvos. Os próximos orçamentos já usam os novos valores.";
+  });
 
-  async function adicionar() {
+  const adicionar = () => acao(async () => {
     await api.post("/api/sistemas", NOVO);
-    await carregar();
-  }
+    await carregar(pendentes());
+    return "";
+  });
 
-  async function remover(id: number) {
+  const remover = (id: number) => acao(async () => {
     await api.del(`/api/sistemas/${id}`);
-    await carregar();
-  }
+    const resto = new Set(editados);
+    resto.delete(id);
+    setEditados(resto);
+    await carregar(pendentes().filter((s) => s.id !== id));
+    return "";
+  });
 
   return (
     <>
@@ -67,8 +111,8 @@ export function Sistemas() {
         </div>
         {pode && (
           <div className="acoes">
-            <button onClick={adicionar}>Adicionar sistema</button>
-            <button className="primario" disabled={editados.size === 0} onClick={salvar}>Salvar alterações</button>
+            <button onClick={adicionar} disabled={ocupado}>Adicionar sistema</button>
+            <button className="primario" disabled={editados.size === 0 || ocupado} onClick={salvar}>Salvar alterações</button>
           </div>
         )}
       </header>
@@ -78,6 +122,8 @@ export function Sistemas() {
         <p className="sub">Só o dono e o gerente alteram preços. Você está vendo a tabela atual.</p>
       )}
       {msg && <p className="sucesso">{msg}</p>}
+      {erro && <p className="erro bloco-erro">{erro}</p>}
+      {!carregado && !erro && <p className="carregando">Carregando…</p>}
       <section className="bloco">
         <div className="tabela-rolagem">
           <table className="tabela editavel">

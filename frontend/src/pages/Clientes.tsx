@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
 import {
@@ -12,10 +12,15 @@ import { Historico } from "../components/Historico";
 export function Clientes() {
   const [busca, setBusca] = useState("");
   const [lista, setLista] = useState<ClienteResumo[] | null>(null);
+  const [erro, setErro] = useState("");
+  const pedido = useRef(0);
 
   useEffect(() => {
+    const meu = ++pedido.current; // só a busca mais recente pode mudar a lista
     const t = setTimeout(() => {
-      api.get<ClienteResumo[]>(`/api/clientes?q=${encodeURIComponent(busca.trim())}`).then(setLista);
+      api.get<ClienteResumo[]>(`/api/clientes?q=${encodeURIComponent(busca.trim())}`)
+        .then((r) => meu === pedido.current && (setLista(r), setErro("")))
+        .catch((e) => meu === pedido.current && setErro(e.message));
     }, 200);
     return () => clearTimeout(t);
   }, [busca]);
@@ -31,9 +36,10 @@ export function Clientes() {
       <div className="filtros">
         <input id="busca-clientes" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome, cidade ou telefone" />
       </div>
+      {erro && <p className="erro bloco-erro">{erro}</p>}
       <section className="bloco">
         {!lista ? (
-          <p className="carregando">Carregando…</p>
+          erro ? null : <p className="carregando">Carregando…</p>
         ) : lista.length === 0 ? (
           <p className="vazio">{busca ? "Nenhum cliente encontrado." : "Os clientes aparecem aqui quando você salva o primeiro orçamento."}</p>
         ) : (

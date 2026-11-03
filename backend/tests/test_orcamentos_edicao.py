@@ -62,3 +62,16 @@ def test_excluir_orcamento_cujo_projeto_esteve_numa_entrega_cancelada(c, nova_fa
     assert r.status_code == 200, r.text
     assert c.get(f"/api/orcamentos/{o['id']}", headers=h).status_code == 404
     assert c.get(f"/api/entregas/{e['id']}", headers=h).status_code == 200  # a entrega cancelada fica no histórico
+
+
+def test_orcamento_sem_cliente_ou_com_total_negativo_e_recusado(c, nova_fabrica):
+    # bug: dava para salvar orçamento com cliente vazio (pulando etapas na edição) e total negativo (desconto > 100%)
+    from test_projetos import _rapido
+
+    _, h, _ = nova_fabrica()
+    assert c.post("/api/orcamentos", headers=h, json={"cliente": "   ", "dados": {}}).status_code == 422
+    assert c.post("/api/orcamentos", headers=h, json={"cliente": "Fulano", "total": -10, "dados": {}}).status_code == 422
+    o = _rapido(c, h, [("Sala", 4, 5)])
+    r = c.put(f"/api/orcamentos/{o['id']}", headers=h, json={**{k: o[k] for k in ("obra", "cidade", "telefone", "dados")},
+                                                           "cliente": "", "total": o["total"]})
+    assert r.status_code == 422

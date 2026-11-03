@@ -22,7 +22,7 @@ export function Usuarios() {
   const [link, setLink] = useState<{ token: string; tipo: "convite" | "redefinicao"; nome: string; enviadoPara: string | null } | null>(null);
   const [erro, setErro] = useState("");
 
-  const carregar = () => api.get<Lista>("/api/usuarios").then(setLista);
+  const carregar = () => api.get<Lista>("/api/usuarios").then(setLista).catch((e) => setErro(e.message));
   useEffect(() => {
     carregar();
   }, []);
@@ -52,7 +52,7 @@ export function Usuarios() {
       setLink({ token: r.token, tipo: u.pendente ? "convite" : "redefinicao", nome: u.nome, enviadoPara: r.email_enviado ? u.email : null });
     });
 
-  if (!lista) return <p className="carregando">Carregando…</p>;
+  if (!lista) return erro ? <p className="erro bloco-erro">{erro}</p> : <p className="carregando">Carregando…</p>;
   const cheio = lista.limite !== null && lista.ativos >= lista.limite;
 
   return (

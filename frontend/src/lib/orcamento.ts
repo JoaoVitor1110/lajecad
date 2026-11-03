@@ -14,7 +14,9 @@ export function centavos(v: number): number {
 const r2 = centavos;
 
 function item(descricao: string, quantidade: number, unidade: string, preco: number): ItemOrcamento {
-  return { descricao, quantidade: r2(quantidade), unidade, preco, total: r2(quantidade * preco) };
+  // o total sai da quantidade que aparece na proposta: Qtd × Preço tem que fechar com a linha
+  const q = r2(quantidade);
+  return { descricao, quantidade: q, unidade, preco, total: r2(q * preco) };
 }
 
 /** Converte a paginação em itens de orçamento com os preços da fábrica. */
@@ -59,7 +61,8 @@ export function montarItens(
   }
 
   const subtotal = r2(itens.reduce((s, i) => s + i.total, 0));
-  const total = r2(subtotal * (1 + opcoes.margem_pct / 100) * (1 - opcoes.desconto_pct / 100));
+  const desconto = Math.min(100, Math.max(0, opcoes.desconto_pct || 0));
+  const total = r2(subtotal * (1 + opcoes.margem_pct / 100) * (1 - desconto / 100));
   return { itens, subtotal, total, area: r2(area) };
 }
 

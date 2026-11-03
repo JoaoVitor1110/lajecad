@@ -19,6 +19,10 @@ interface Linha {
 let sequencia = 0;
 const novaLinha = (sistema_id: number, nome = ""): Linha => ({ id: `C${++sequencia}`, nome, vao: "", largura: "", sistema_id });
 const numero = (v: string) => Number(v.replace(",", "."));
+/** Identifica os cômodos que entram no cálculo (os com vão e largura válidos). */
+const chaveDe = (linhas: Linha[]) =>
+  JSON.stringify(linhas.filter((l) => numero(l.vao) > 0.3 && numero(l.largura) > 0.3)
+    .map((l) => [l.id, l.nome.trim() || "Laje", numero(l.vao), numero(l.largura), l.sistema_id]));
 const texto = (v: number) => (v ? String(v).replace(".", ",") : "");
 
 /**
@@ -42,6 +46,10 @@ export function OrcamentoRapido({ existente }: { existente?: OrcamentoCompleto }
   const [salvando, setSalvando] = useState(false);
   const [atuais, setAtuais] = useState<{ config: Configuracao; sistemas: Sistema[] } | null>(null);
   const pedido = useRef(0);
+  // com que cômodos a paginação na tela foi calculada: salvar só quando bate com os cômodos de agora
+  const [chaveCalculada, setChaveCalculada] = useState<string | null>(null);
+  // edição: a paginação salva vale para os cômodos como foram salvos (sem recalcular com a regra de hoje)
+  const salvo = useRef<{ chave: string; paginacao: Paginacao } | null>(null);
 
   useEffect(() => {
     Promise.all([api.get<Sistema[]>("/api/sistemas"), api.get<Configuracao>("/api/configuracao")]).then(([s, c]) => {
@@ -61,10 +69,12 @@ export function OrcamentoRapido({ existente }: { existente?: OrcamentoCompleto }
           const v = painel(id)?.pontos.map((pt) => pt[eixo]) ?? [0];
           return Math.round((Math.max(...v) - Math.min(...v)) * 100) / 100;
         };
-        setLinhas((d.comodos ?? []).map((c) => ({
+        const iniciais = (d.comodos ?? []).map((c) => ({
           id: c.id, nome: c.nome, vao: texto(c.vao_m ?? lado(c.id, 1)), largura: texto(c.largura_m ?? lado(c.id, 0)),
           sistema_id: c.sistema_id ?? painel(c.id)?.sistema_id ?? ativos[0]?.id ?? 0,
-        })));
+        }));
+        salvo.current = { chave: chaveDe(iniciais), paginacao: d.paginacao };
+        setLinhas(iniciais);
         return;
       }
       setSistemas(ativos);
@@ -75,20 +85,29 @@ export function OrcamentoRapido({ existente }: { existente?: OrcamentoCompleto }
       setLinhas([novaLinha(padrao, "Sala"), novaLinha(padrao, "Cozinha"), novaLinha(padrao, "Quarto")]);
       setConfig(c);
       setOpcoes((o) => ({ ...o, margem_pct: c.comercial.margem_padrao }));
-    });
+    }).catch((e) => setErro(`Não foi possível carregar os sistemas e preços: ${e.message}`));
   }, [existente]);
 
   const mudouPreco = !!existente && !!atuais && !!config && precosMudaram(config, sistemas, atuais.config, atuais.sistemas);
 
   const validas = linhas.filter((l) => numero(l.vao) > 0.3 && numero(l.largura) > 0.3);
+  const chave = chaveDe(linhas);
 
   // recalcula sozinho meio segundo depois da última alteração
   useEffect(() => {
-    if (validas.length === 0) {
-      setPaginacao(null);
+    const meu = ++pedido.current; // resposta de um cálculo anterior que chegar depois é descartada
+    if (salvo.current?.chave === chave) {
+      setPaginacao(salvo.current.paginacao);
+      setChaveCalculada(chave);
+      setCalculando(false);
       return;
     }
-    const meu = ++pedido.current;
+    if (validas.length === 0) {
+      setPaginacao(null);
+      setChaveCalculada(chave);
+      setCalculando(false);
+      return;
+    }
     const t = setTimeout(async () => {
       setCalculando(true);
       try {
@@ -103,16 +122,20 @@ export function OrcamentoRapido({ existente }: { existente?: OrcamentoCompleto }
         const r = await api.post<Paginacao>("/api/projeto/paginar", { paineis });
         if (meu === pedido.current) {
           setPaginacao(r);
+          setChaveCalculada(chave);
           setErro("");
         }
       } catch (e) {
-        if (meu === pedido.current) setErro((e as Error).message);
+        if (meu === pedido.current) {
+          setChaveCalculada(null);
+          setErro((e as Error).message);
+        }
       } finally {
         if (meu === pedido.current) setCalculando(false);
       }
     }, 500);
     return () => clearTimeout(t);
-  }, [JSON.stringify(validas)]);
+  }, [chave]);
 
   const calculo = useMemo(
     () => (paginacao && config ? montarItens(paginacao, sistemas, config, opcoes) : null),
@@ -124,7 +147,7 @@ export function OrcamentoRapido({ existente }: { existente?: OrcamentoCompleto }
 
   const porId = (id: string) => paginacao?.paineis.find((p) => p.id === id);
   const avisos = paginacao?.paineis.flatMap((p) => p.resultado.avisos.map((a) => `${p.nome}: ${a}`)) ?? [];
-  const desatualizado = calculando || !paginacao || paginacao.paineis.length !== validas.length;
+  const desatualizado = calculando || !paginacao || chaveCalculada !== chave;
 
   async function salvar() {
     if (!cliente.cliente.trim()) {

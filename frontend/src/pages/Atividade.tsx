@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { dataHora } from "../lib/formato";
@@ -25,22 +25,33 @@ export function Atividade() {
   const [filtro, setFiltro] = useState<Evento["entidade"] | "">("");
   const [eventos, setEventos] = useState<Evento[] | null>(null);
   const [fim, setFim] = useState(false);
+  const [erro, setErro] = useState("");
+  const pedido = useRef(0);
 
   const buscar = (antesDe?: number) =>
     api.get<Evento[]>(`/api/historico?limite=50${filtro ? `&entidade=${filtro}` : ""}${antesDe ? `&antes_de=${antesDe}` : ""}`);
 
   useEffect(() => {
+    const meu = ++pedido.current; // trocou o filtro: respostas do filtro anterior são descartadas
     setEventos(null);
+    setErro("");
     buscar().then((r) => {
+      if (meu !== pedido.current) return;
       setEventos(r);
       setFim(r.length < 50);
-    });
+    }).catch((e) => meu === pedido.current && setErro(e.message));
   }, [filtro]);
 
   const mais = async () => {
-    const r = await buscar(eventos![eventos!.length - 1].id);
-    setEventos([...eventos!, ...r]);
-    setFim(r.length < 50);
+    const meu = pedido.current;
+    try {
+      const r = await buscar(eventos![eventos!.length - 1].id);
+      if (meu !== pedido.current) return; // o filtro mudou enquanto carregava: não mistura
+      setEventos((atual) => [...(atual ?? []), ...r]);
+      setFim(r.length < 50);
+    } catch (e) {
+      setErro((e as Error).message);
+    }
   };
 
   return (
@@ -56,8 +67,9 @@ export function Atividade() {
           <button key={f.id} className={filtro === f.id ? "ativo" : ""} onClick={() => setFiltro(f.id)}>{f.rotulo}</button>
         ))}
       </div>
+      {erro && <p className="erro bloco-erro">{erro}</p>}
       <section className="bloco">
-        {!eventos ? <p className="carregando">Carregando…</p> : eventos.length === 0 ? <p className="vazio">Nada registrado ainda.</p> : (
+        {!eventos ? (erro ? null : <p className="carregando">Carregando…</p>) : eventos.length === 0 ? <p className="vazio">Nada registrado ainda.</p> : (
           <ol className="lista-historico">
             {eventos.map((e) => {
               const destino = e.entidade_id && LINK[e.entidade] && e.acao !== "excluiu" ? `${LINK[e.entidade]}${e.entidade_id}` : null;

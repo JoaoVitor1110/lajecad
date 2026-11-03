@@ -39,12 +39,14 @@ export function Configuracoes() {
   const pode = useSessao().pode("config.editar");
   const [cfg, setCfg] = useState<Configuracao | null>(null);
   const [msg, setMsg] = useState("");
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
-    api.get<Configuracao>("/api/configuracao").then(setCfg);
+    api.get<Configuracao>("/api/configuracao").then(setCfg).catch((e) => setErro(e.message));
   }, []);
 
-  if (!cfg) return <p className="carregando">Carregando…</p>;
+  if (!cfg) return erro ? <p className="erro bloco-erro">{erro}</p> : <p className="carregando">Carregando…</p>;
 
   function alterar(secao: Secao, campo: string, valor: string) {
     const atual = (cfg![secao] as Record<string, unknown>)[campo];
@@ -55,8 +57,21 @@ export function Configuracoes() {
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
-    setCfg(await api.put<Configuracao>("/api/configuracao", cfg));
-    setMsg("Configurações salvas.");
+    setMsg("");
+    setErro("");
+    if ((cfg!.adicionais ?? []).some((i) => !i.nome.trim())) {
+      setErro("Dê um nome a cada item adicional (ou remova a linha vazia) antes de salvar.");
+      return;
+    }
+    setSalvando(true);
+    try {
+      setCfg(await api.put<Configuracao>("/api/configuracao", cfg));
+      setMsg("Configurações salvas.");
+    } catch (x) {
+      setErro((x as Error).message);
+    } finally {
+      setSalvando(false);
+    }
   }
 
   return (
@@ -68,9 +83,10 @@ export function Configuracoes() {
             {pode ? "Dados da fábrica, preços gerais e regras de cálculo." : "Só o dono e o gerente alteram as configurações."}
           </p>
         </div>
-        {pode && <button className="primario">Salvar</button>}
+        {pode && <button className="primario" disabled={salvando}>{salvando ? "Salvando…" : "Salvar"}</button>}
       </header>
       {msg && <p className="sucesso">{msg}</p>}
+      {erro && <p className="erro bloco-erro">{erro}</p>}
       <BlocoLogo logoUrl={cfg.logo_url ?? null} pode={pode} aoMudar={(logo_url) => setCfg({ ...cfg, logo_url })} />
       {(Object.keys(ROTULOS) as Secao[]).map((secao) => (
         <section key={secao} className="bloco formulario">
@@ -101,7 +117,12 @@ export function Configuracoes() {
         </section>
       ))}
       <BlocoAdicionais itens={cfg.adicionais ?? []} pode={pode} aoMudar={(adicionais) => { setCfg({ ...cfg, adicionais }); setMsg(""); }} />
-      {pode && <footer className="rodape-acoes"><span /><button className="primario">Salvar configurações</button></footer>}
+      {pode && (
+        <footer className="rodape-acoes">
+          {erro ? <p className="erro">{erro}</p> : <span />}
+          <button className="primario" disabled={salvando}>{salvando ? "Salvando…" : "Salvar configurações"}</button>
+        </footer>
+      )}
     </form>
   );
 }

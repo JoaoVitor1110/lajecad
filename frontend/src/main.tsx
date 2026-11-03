@@ -29,8 +29,16 @@ import { Frota } from "./pages/Frota";
 import "./styles.css";
 
 function Protegido() {
-  const { perfil, carregando } = useSessao();
+  const { perfil, carregando, semConexao, tentarDeNovo } = useSessao();
   if (carregando) return <p className="carregando tela-cheia">Carregando…</p>;
+  if (semConexao) {
+    return (
+      <div className="tela-cheia sem-conexao" role="alert">
+        <p><strong>Sem conexão com o servidor.</strong> Pode ser uma atualização do sistema ou a internet. Seus dados estão salvos.</p>
+        <button className="primario" onClick={tentarDeNovo}>Tentar de novo</button>
+      </div>
+    );
+  }
   if (!perfil) return <Navigate to="/login" replace />;
   return <Layout />;
 }
