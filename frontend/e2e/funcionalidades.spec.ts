@@ -163,3 +163,37 @@ test("login: esqueci minha senha sem e-mail configurado orienta a pedir o link",
   await expect(p.locator("#login-senha")).toBeVisible();
   await contexto.close();
 });
+
+test("histórico: mudar a situação aparece no orçamento e na atividade da fábrica", async ({ browser, playwright }) => {
+  const api = await apiDo(playwright, dono);
+  const o = await orcamentoRapido(api, dono, "Cliente Histórico", "Franca - SP", [["Sala", 4, 5]], false);
+  const p = await abrir(browser, dono);
+  await p.goto(`/orcamentos/${o.id}`);
+  const historico = p.locator(".historico");
+  await expect(historico.getByText(/Criou o orçamento #\d{4} para Cliente Histórico/)).toBeVisible();
+  await p.locator(".acoes .abas").getByRole("button", { name: "Enviado" }).click();
+  await expect(historico.getByText("Mudou a situação: Rascunho → Enviado")).toBeVisible();
+  await expect(historico.getByText("Carla Souza").first()).toBeVisible();
+  await p.getByRole("link", { name: "Atividade" }).click();
+  const linha = p.getByRole("link", { name: "Mudou a situação: Rascunho → Enviado" }).first();
+  await expect(linha).toBeVisible();
+  await linha.click();
+  await expect(p).toHaveURL(new RegExp(`/orcamentos/${o.id}$`));
+  await api.dispose();
+  await p.context().close();
+});
+
+test("atividade da fábrica não aparece para vendedor", async ({ browser, playwright }) => {
+  const api = await apiDo(playwright, dono);
+  const email = `vendedor-${Date.now()}@teste.com.br`;
+  const convite = await (await api.post("/api/usuarios/convites", { data: { nome: "Vendedor", email, papel: "vendedor" } })).json();
+  const { token } = await (await api.post("/api/auth/definir-senha", { data: { token: convite.token, senha: "senha-forte-123" } })).json();
+  const p = await abrir(browser, token);
+  await p.goto("/");
+  await expect(p.getByRole("link", { name: "Orçamentos" })).toBeVisible();
+  await expect(p.getByRole("link", { name: "Atividade" })).toHaveCount(0);
+  await p.goto("/atividade");
+  await expect(p).toHaveURL(/\/$/); // sem permissão volta para o painel
+  await api.dispose();
+  await p.context().close();
+});

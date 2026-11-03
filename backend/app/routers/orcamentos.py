@@ -8,12 +8,17 @@ from sqlalchemy.orm import Session
 
 from ..auth import Sessao, exigir, sessao_empresa
 from ..clientes import vincular
+from ..historico import STATUS_ORCAMENTO, diferencas, frase_mudancas, moeda, registrar
 from ..db import get_db
 from ..models import Orcamento, Projeto, Usuario, agora
 from ..resumo import resumir
 from .projetos import ATIVOS, situacao_orcamento
 
 router = APIRouter(prefix="/api/orcamentos", tags=["orcamentos"])
+
+# campos acompanhados no histórico da edição
+ROTULOS = {"cliente": "cliente", "telefone": "telefone", "obra": "obra", "cidade": "cidade", "area_m2": "área",
+           "total": "total", "status": "situação"}
 
 Status = Literal["rascunho", "enviado", "aprovado", "perdido"]
 editar = exigir("orcamentos.editar")
@@ -85,6 +90,10 @@ def criar(dados: OrcamentoEntrada, sessao: Sessao = Depends(editar), db: Session
                       **{**dados.model_dump(), "cliente_id": cliente.id if cliente else None})
         db.add(o)
         try:
+            db.flush()
+            registrar(db, sessao, "orcamento", o.id, "criou",
+                      f"Criou o orçamento #{numero:04d} para {o.cliente} · {moeda(o.total)}",
+                      {"total": o.total, "area_m2": o.area_m2})
             db.commit()
         except IntegrityError:
             db.rollback()
@@ -101,11 +110,22 @@ def atualizar(orcamento_id: int, dados: OrcamentoEntrada, sessao: Sessao = Depen
         raise HTTPException(409, "Este orçamento já tem projeto emitido. Cancele o projeto para alterar o orçamento.")
     if dados.status != o.status:
         o.status_em = agora()
+    antes = {k: getattr(o, k) for k in ROTULOS}
+    dados_antes = o.dados
     for k, v in dados.model_dump().items():
         setattr(o, k, v)
     cliente = vincular(db, sessao.empresa_id, dados.cliente, dados.telefone, dados.cidade, dados.cliente_id)
     o.cliente_id = cliente.id if cliente else None
     o.resumo = resumir(dados.dados)
+    mudou = diferencas(antes, {k: getattr(o, k) for k in ROTULOS}, ROTULOS)
+    outros = (dados_antes or {}).get("paginacao") != dados.dados.get("paginacao") or \
+        (dados_antes or {}).get("opcoes") != dados.dados.get("opcoes")
+    if mudou or outros:
+        partes = frase_mudancas(mudou, ROTULOS) + (", lajes ou condições" if outros else "")
+        texto = f"Editou o orçamento: {partes.lstrip(', ')}"
+        if "total" in mudou:
+            texto += f" ({moeda(mudou['total']['de'] or 0)} → {moeda(mudou['total']['para'] or 0)})"
+        registrar(db, sessao, "orcamento", o.id, "editou", texto, mudou)
     db.commit()
     return {**_resumo(o, _autor(db, o)), "dados": o.dados}
 
@@ -117,6 +137,9 @@ def mudar_status(orcamento_id: int, dados: StatusEntrada, sessao: Sessao = Depen
     if dados.status != o.status and o.status == "aprovado" and _tem_projeto_ativo(db, o):
         raise HTTPException(409, "Este orçamento já tem projeto emitido. Cancele o projeto para mudar a situação.")
     if dados.status != o.status:
+        registrar(db, sessao, "orcamento", o.id, "situacao",
+                  f"Mudou a situação: {STATUS_ORCAMENTO[o.status]} → {STATUS_ORCAMENTO[dados.status]}",
+                  {"de": o.status, "para": dados.status})
         o.status = dados.status
         o.status_em = agora()
     db.commit()
@@ -129,6 +152,8 @@ def excluir(orcamento_id: int, sessao: Sessao = Depends(editar), db: Session = D
     if _tem_projeto_ativo(db, o):
         raise HTTPException(409, "Este orçamento tem projeto emitido. Cancele o projeto antes de excluir.")
     db.query(Projeto).filter(Projeto.orcamento_id == o.id).delete()
+    registrar(db, sessao, "orcamento", o.id, "excluiu", f"Excluiu o orçamento #{o.numero:04d} de {o.cliente} · {moeda(o.total)}",
+              {"numero": o.numero, "cliente": o.cliente, "total": o.total})
     db.delete(o)
     db.commit()
     return {"ok": True}

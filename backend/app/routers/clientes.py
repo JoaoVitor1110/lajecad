@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import Sessao, exigir, sessao_empresa
 from ..clientes import chave
+from ..historico import diferencas, registrar
 from ..db import get_db
 from ..models import Cliente, Entrega, EntregaProjeto, Orcamento, Projeto
 
@@ -91,6 +92,8 @@ def detalhar(cliente_id: int, sessao: Sessao = Depends(sessao_empresa), db: Sess
 def criar(dados: ClienteEntrada, sessao: Sessao = Depends(editar), db: Session = Depends(get_db)):
     c = Cliente(empresa_id=sessao.empresa_id, **{**dados.model_dump(), "nome": " ".join(dados.nome.split())})
     db.add(c)
+    db.flush()
+    registrar(db, sessao, "cliente", c.id, "criou", f"Cadastrou o cliente {c.nome}")
     db.commit()
     return _dados(c)
 
@@ -98,7 +101,12 @@ def criar(dados: ClienteEntrada, sessao: Sessao = Depends(editar), db: Session =
 @router.put("/{cliente_id}")
 def atualizar(cliente_id: int, dados: ClienteEntrada, sessao: Sessao = Depends(editar), db: Session = Depends(get_db)):
     c = _cliente(db, sessao, cliente_id)
+    antes = _dados(c)
     for k, v in dados.model_dump().items():
         setattr(c, k, " ".join(v.split()) if k == "nome" else v)
+    rotulos = {"nome": "nome", "telefone": "telefone", "email": "e-mail", "cidade": "cidade", "observacoes": "observações"}
+    mudou = diferencas(antes, _dados(c), rotulos)
+    if mudou:
+        registrar(db, sessao, "cliente", c.id, "editou", f"Editou o cliente: {', '.join(rotulos[k] for k in mudou)}", mudou)
     db.commit()
     return _dados(c)

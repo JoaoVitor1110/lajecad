@@ -235,3 +235,25 @@ class EntregaProjeto(Base):
     entrega_id: Mapped[int] = mapped_column(
         ForeignKey("entregas.id", name="fk_entregas_projetos_entrega", ondelete="CASCADE"), index=True)
     projeto_id: Mapped[int] = mapped_column(ForeignKey("projetos.id", name="fk_entregas_projetos_projeto"), index=True)
+
+
+class Evento(Base):
+    """Histórico: quem fez o quê e quando. Gravado na mesma transação da mudança (sem mudança sem registro)."""
+
+    __tablename__ = "eventos"
+    __table_args__ = (
+        Index("ix_eventos_empresa_entidade", "empresa_id", "entidade", "entidade_id"),
+        Index("ix_eventos_empresa_criado", "empresa_id", "criado_em"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id", name="fk_eventos_empresa"))
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", name="fk_eventos_usuario", ondelete="SET NULL"))
+    usuario_nome: Mapped[str] = mapped_column(String(160), default="")  # fica mesmo se o usuário sair
+    # orcamento, projeto, entrega, cliente, usuario, sistema, configuracao
+    entidade: Mapped[str] = mapped_column(String(20))
+    entidade_id: Mapped[int | None] = mapped_column(Integer)
+    acao: Mapped[str] = mapped_column(String(40))
+    resumo: Mapped[str] = mapped_column(String(300))  # frase pronta para mostrar
+    detalhes: Mapped[dict] = mapped_column(JSON, default=dict)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)

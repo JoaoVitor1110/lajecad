@@ -206,6 +206,12 @@ label.check input { width: auto; }
 .link-titulo:hover { color: var(--acento); }
 .kpis-cliente { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .historico-cliente { margin-top: 16px; }
+.lista-historico { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lista-historico li { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--linha); align-items: baseline; }
+.lista-historico li:last-child { border-bottom: 0; }
+.historico-quando { color: var(--texto-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.lista-historico .sub { font-size: 13px; margin: 0; white-space: nowrap; }
+.historico .link { margin-top: 10px; font-size: 13px; }
 .linha-aviso { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sucesso { color: var(--sucesso); margin: 0; font-weight: 500; }
 

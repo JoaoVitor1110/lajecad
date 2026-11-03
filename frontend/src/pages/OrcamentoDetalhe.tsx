@@ -8,6 +8,7 @@ import { brl, corSistema, data, num, numeroOrcamento, numeroProjeto, STATUS_PROJ
 import { useSessao } from "../lib/sessao";
 import type { Configuracao, OrcamentoCompleto, ProjetoCompleto, Status } from "../lib/tipos";
 import { BotaoConfirmar } from "../components/BotaoConfirmar";
+import { Historico } from "../components/Historico";
 
 const STATUS: Status[] = ["rascunho", "enviado", "aprovado", "perdido"];
 
@@ -238,6 +239,8 @@ export function OrcamentoDetalhe() {
           <ProjetoDocumento projeto={p} />
         </div>
       ))}
+
+      <Historico key={`${o.status}-${o.atualizado_em}-${situacao.projetos.map((p) => p.status).join()}`} entidade="orcamento" id={o.id} />
 
       {editavel && !temProjetoAtivo && (
         <p className="nao-imprimir excluir">

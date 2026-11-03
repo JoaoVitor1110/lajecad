@@ -6,6 +6,7 @@ import { data, dataCurta, num, numeroEntrega, numeroOrcamento, numeroProjeto, PL
 import { useSessao } from "../lib/sessao";
 import type { Cota, ProjetoCompleto, ProjetoResumo, StatusProjeto } from "../lib/tipos";
 import { BotaoConfirmar } from "../components/BotaoConfirmar";
+import { Historico } from "../components/Historico";
 
 const FILTROS: (StatusProjeto | "abertos" | "todos")[] = ["abertos", "emitido", "em_producao", "produzido", "entregue", "cancelado", "todos"];
 const ROTULO_FILTRO: Record<string, string> = { abertos: "Em aberto", todos: "Todos", ...STATUS_PROJETO };
@@ -147,6 +148,7 @@ export function ProjetoDetalhe() {
       </header>
       {erro && <p className="erro bloco-erro nao-imprimir">{erro}</p>}
       <ProjetoDocumento projeto={p} />
+      <Historico key={p.status} entidade="projeto" id={p.id} />
     </>
   );
 }

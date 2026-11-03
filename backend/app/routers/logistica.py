@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import Sessao, exigir, sessao_empresa
 from ..db import get_db
+from ..historico import STATUS_ENTREGA, registrar
 from ..logistica import itens_da_carga
 from ..models import (Configuracao, Empresa, Entrega, EntregaProjeto, MembroEquipe, Projeto, SistemaLaje, Usuario,
                       Veiculo, agora)
@@ -334,6 +335,13 @@ def criar_entrega(dados: EntregaEntrada, sessao: Sessao = Depends(editar), db: S
         try:
             db.flush()
             db.add_all(EntregaProjeto(entrega_id=e.id, projeto_id=p.id) for p in projetos)
+            quando = f"{e.data:%d/%m/%Y}"
+            registrar(db, sessao, "entrega", e.id, "programou",
+                      f"Programou a entrega E-{numero:04d} para {quando} ({', '.join(f'P-{p.numero:04d}' for p in projetos)})",
+                      {"data": e.data.isoformat(), "projetos": [p.id for p in projetos]})
+            for p in projetos:
+                registrar(db, sessao, "projeto", p.id, "programou_entrega", f"Entrou na entrega E-{numero:04d} de {quando}",
+                          {"entrega_id": e.id})
             db.commit()
         except IntegrityError:
             db.rollback()
@@ -352,7 +360,10 @@ def atualizar_entrega(entrega_id: int, dados: EntregaEntrada, sessao: Sessao = D
     _validar_equipe(db, sessao, dados)
     projetos = _carregar_projetos(db, sessao, dados.projetos, entrega_id=e.id)
     itens, peso = _carga(db, sessao, projetos, dados.levar)
+    data_antes = e.data
     _aplicar(e, dados, itens, peso, projetos)
+    texto = f"Reprogramou a entrega: {data_antes:%d/%m/%Y} → {e.data:%d/%m/%Y}" if e.data != data_antes else "Editou a entrega"
+    registrar(db, sessao, "entrega", e.id, "editou", texto, {"data": e.data.isoformat()})
     db.query(EntregaProjeto).filter(EntregaProjeto.entrega_id == e.id).delete()
     db.add_all(EntregaProjeto(entrega_id=e.id, projeto_id=p.id) for p in projetos)
     db.commit()
@@ -383,6 +394,15 @@ def mudar_status(entrega_id: int, dados: NovoStatus, sessao: Sessao = Depends(ed
         e.recebido_por = ""
         for p in projetos:
             p.status, p.status_em = "produzido", agora()
+    texto = f"Mudou a situação: {STATUS_ENTREGA[e.status]} → {STATUS_ENTREGA[dados.status]}"
+    if dados.status == "entregue" and e.recebido_por:
+        texto += f" (recebido por {e.recebido_por})"
+    registrar(db, sessao, "entrega", e.id, "situacao", texto, {"de": e.status, "para": dados.status})
+    if dados.status in ("entregue", "cancelada"):
+        for p in projetos:
+            registrar(db, sessao, "projeto", p.id, "entrega",
+                      f"{'Entregue' if dados.status == 'entregue' else 'Saiu da entrega cancelada'} E-{e.numero:04d}",
+                      {"entrega_id": e.id})
     e.status, e.status_em = dados.status, agora()
     db.commit()
     return _resumo(db, e, projetos)

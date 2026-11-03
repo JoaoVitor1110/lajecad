@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from ..auth import LIMITE_USUARIOS, Sessao, exigir
 from ..contas import checar_limite, convidar, criar_link, resumo_usuario, usuarios_ativos
 from ..email import enviar_link, link_senha as montar_link
+from ..historico import registrar
 from ..db import get_db
 from ..models import Empresa, Usuario
 
@@ -47,6 +48,7 @@ class Convite(BaseModel):
 def criar_convite(dados: Convite, request: Request, sessao: Sessao = Depends(gerenciar), db: Session = Depends(get_db)):
     empresa = db.get(Empresa, sessao.empresa_id)
     u, token = convidar(db, empresa, dados.nome, dados.email, dados.papel)
+    registrar(db, sessao, "usuario", u.id, "convidou", f"Convidou {u.nome} ({u.email}) como {u.papel}")
     db.commit()
     enviado = enviar_link(u.nome, u.email, "convite", montar_link(str(request.base_url), token), empresa.nome)
     return {"usuario": resumo_usuario(u), "token": token, "email_enviado": enviado}
@@ -72,9 +74,12 @@ def alterar(usuario_id: int, dados: Alteracao, sessao: Sessao = Depends(gerencia
         raise HTTPException(409, "Você não pode desativar o próprio usuário.")
     if dados.ativo is True and not u.ativo:
         checar_limite(db, db.get(Empresa, u.empresa_id))
-    if dados.papel is not None:
+    if dados.papel is not None and dados.papel != u.papel:
+        registrar(db, sessao, "usuario", u.id, "papel", f"Mudou o papel de {u.nome}: {u.papel} → {dados.papel}",
+                  {"de": u.papel, "para": dados.papel})
         u.papel = dados.papel
-    if dados.ativo is not None:
+    if dados.ativo is not None and dados.ativo != u.ativo:
+        registrar(db, sessao, "usuario", u.id, "ativo", f"{'Reativou' if dados.ativo else 'Desativou'} {u.nome}")
         u.ativo = dados.ativo
         if not dados.ativo:
             u.token_versao += 1  # derruba a sessão aberta

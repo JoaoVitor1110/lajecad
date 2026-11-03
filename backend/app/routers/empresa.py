@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFil
 from sqlalchemy.orm import Session
 
 from ..auth import Sessao, exigir
+from ..historico import registrar
 from ..db import get_db
 from ..models import Empresa
 
@@ -44,6 +45,7 @@ async def enviar_logo(arquivo: UploadFile = File(...), sessao: Sessao = Depends(
     empresa = db.get(Empresa, sessao.empresa_id)
     empresa.logo, empresa.logo_tipo = conteudo, tipo
     empresa.logo_hash = hashlib.sha256(conteudo).hexdigest()[:24]
+    registrar(db, sessao, "configuracao", None, "logo", "Trocou o logo da fábrica")
     db.commit()
     return {"logo_url": logo_url(empresa)}
 
@@ -52,6 +54,7 @@ async def enviar_logo(arquivo: UploadFile = File(...), sessao: Sessao = Depends(
 def remover_logo(sessao: Sessao = Depends(exigir("config.editar")), db: Session = Depends(get_db)):
     empresa = db.get(Empresa, sessao.empresa_id)
     empresa.logo = empresa.logo_tipo = empresa.logo_hash = None
+    registrar(db, sessao, "configuracao", None, "logo", "Removeu o logo da fábrica")
     db.commit()
     return {"logo_url": None}
 

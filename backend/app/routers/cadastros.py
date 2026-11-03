@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ..auth import Sessao, exigir, sessao_empresa
+from ..historico import diferencas, moeda, registrar
 from ..db import get_db
 from ..models import Configuracao, Empresa, SistemaLaje
 from ..seed import CONFIG_PADRAO
@@ -53,6 +54,8 @@ def criar_sistema(dados: SistemaEntrada, sessao: Sessao = Depends(exigir("precos
                   db: Session = Depends(get_db)):
     s = SistemaLaje(empresa_id=sessao.empresa_id, **dados.model_dump())
     db.add(s)
+    db.flush()
+    registrar(db, sessao, "sistema", s.id, "criou", f"Cadastrou o sistema {s.nome}")
     db.commit()
     return _dict(s)
 
@@ -61,8 +64,17 @@ def criar_sistema(dados: SistemaEntrada, sessao: Sessao = Depends(exigir("precos
 def atualizar_sistema(sistema_id: int, dados: SistemaEntrada, sessao: Sessao = Depends(exigir("precos.editar")),
                       db: Session = Depends(get_db)):
     s = _sistema(db, sessao, sistema_id)
+    antes = _dict(s)
     for k, v in dados.model_dump().items():
         setattr(s, k, v)
+    mudou = diferencas(antes, _dict(s), {k: k for k in dados.model_dump()})
+    if mudou:
+        precos = {k: v for k, v in mudou.items() if k.startswith("preco")}
+        texto = (f"Alterou os preços do sistema {s.nome}: " + ", ".join(
+                     f"{'vigota' if 'vigota' in k else 'bloco'} {moeda(v['de'] or 0)} → {moeda(v['para'] or 0)}"
+                     for k, v in precos.items())
+                 if precos else f"Alterou o sistema {s.nome}: {', '.join(mudou)}")
+        registrar(db, sessao, "sistema", s.id, "editou", texto, mudou)
     db.commit()
     return _dict(s)
 
@@ -72,6 +84,7 @@ def excluir_sistema(sistema_id: int, sessao: Sessao = Depends(exigir("precos.edi
                     db: Session = Depends(get_db)):
     s = _sistema(db, sessao, sistema_id)
     s.ativo = 0  # mantém o histórico dos orçamentos antigos
+    registrar(db, sessao, "sistema", s.id, "removeu", f"Removeu o sistema {s.nome}")
     db.commit()
     return {"ok": True}
 
@@ -92,6 +105,12 @@ def _com_logo(db: Session, sessao: Sessao, dados: dict) -> dict:
 def salvar_configuracao(dados: dict, sessao: Sessao = Depends(exigir("config.editar")),
                         db: Session = Depends(get_db)):
     cfg = _configuracao(db, sessao)
-    cfg.dados = {k: v for k, v in dados.items() if k != "logo_url"}
+    novos = {k: v for k, v in dados.items() if k != "logo_url"}
+    secoes = {"fabrica": "dados da fábrica", "precos": "preços", "calculo": "parâmetros de cálculo", "comercial": "condições"}
+    mudou = [rotulo for secao, rotulo in secoes.items() if (cfg.dados or {}).get(secao) != novos.get(secao)]
+    if mudou:
+        registrar(db, sessao, "configuracao", None, "editou", f"Alterou as configurações: {', '.join(mudou)}",
+                  diferencas(cfg.dados or {}, novos, {s: s for s in secoes}))
+    cfg.dados = novos
     db.commit()
     return _com_logo(db, sessao, cfg.dados)

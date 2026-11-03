@@ -12,6 +12,7 @@ import { NovoOrcamento } from "./pages/NovoOrcamento";
 import { OrcamentoRapido } from "./pages/OrcamentoRapido";
 import { EditarOrcamento } from "./pages/EditarOrcamento";
 import { ClienteDetalhe, Clientes } from "./pages/Clientes";
+import { Atividade } from "./pages/Atividade";
 import { EmitirProjeto } from "./pages/EmitirProjeto";
 import { Projetos, ProjetoDetalhe } from "./pages/Projetos";
 import { OrcamentoDetalhe } from "./pages/OrcamentoDetalhe";
@@ -60,6 +61,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             <Route path="orcamentos/novo" element={<DaFabrica permissao="orcamentos.editar"><NovoOrcamento /></DaFabrica>} />
             <Route path="orcamentos/rapido" element={<DaFabrica permissao="orcamentos.editar"><OrcamentoRapido /></DaFabrica>} />
             <Route path="orcamentos/:id" element={<DaFabrica><OrcamentoDetalhe /></DaFabrica>} />
+            <Route path="atividade" element={<DaFabrica permissao="config.editar"><Atividade /></DaFabrica>} />
             <Route path="clientes" element={<DaFabrica><Clientes /></DaFabrica>} />
             <Route path="clientes/:id" element={<DaFabrica><ClienteDetalhe /></DaFabrica>} />
             <Route path="orcamentos/:id/editar" element={<DaFabrica permissao="orcamentos.editar"><EditarOrcamento /></DaFabrica>} />

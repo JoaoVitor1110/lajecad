@@ -6,6 +6,7 @@ import {
 } from "../lib/formato";
 import { useSessao } from "../lib/sessao";
 import type { Cliente, ClienteCompleto, ClienteResumo } from "../lib/tipos";
+import { Historico } from "../components/Historico";
 
 /** Clientes da fábrica, com busca por nome, cidade ou telefone. */
 export function Clientes() {
@@ -180,6 +181,7 @@ export function ClienteDetalhe() {
           </form>
         </section>
       </div>
+      <Historico key={c.nome + c.telefone + c.email + c.cidade + c.observacoes} entidade="cliente" id={c.id} />
     </>
   );
 }

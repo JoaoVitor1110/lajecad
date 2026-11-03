@@ -435,3 +435,13 @@ export interface ClienteDoOrcamento {
   telefone: string;
   cliente_id?: number | null;
 }
+
+export interface Evento {
+  id: number;
+  entidade: "orcamento" | "projeto" | "entrega" | "cliente" | "usuario" | "sistema" | "configuracao";
+  entidade_id: number | null;
+  acao: string;
+  resumo: string;
+  usuario: string;
+  criado_em: string;
+}

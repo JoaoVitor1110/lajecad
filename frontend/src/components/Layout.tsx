@@ -25,6 +25,7 @@ const LINKS_CADASTROS: Link[] = [
   { para: "/sistemas", rotulo: "Sistemas & preços" },
   { para: "/configuracoes", rotulo: "Configurações" },
   { para: "/usuarios", rotulo: "Usuários", permissao: "usuarios.gerenciar" },
+  { para: "/atividade", rotulo: "Atividade", permissao: "config.editar" },
 ];
 
 export function Layout() {

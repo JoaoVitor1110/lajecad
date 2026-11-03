@@ -8,6 +8,7 @@ import {
 import { useSessao } from "../lib/sessao";
 import type { EntregaCompleta, StatusEntrega } from "../lib/tipos";
 import { BotaoConfirmar } from "../components/BotaoConfirmar";
+import { Historico } from "../components/Historico";
 
 const CATEGORIAS: Record<string, string> = { vigotas: "Vigotas", blocos: "Blocos de enchimento", tela: "Tela soldada", escoras: "Escoras" };
 
@@ -180,6 +181,7 @@ export function EntregaDetalhe() {
         </section>
         <p className="sub nao-imprimir">Programada {e.autor ? `por ${e.autor} ` : ""}em {dataHora(e.criado_em)}</p>
       </article>
+      <Historico key={`${e.status}-${e.data}`} entidade="entrega" id={e.id} />
     </>
   );
 }

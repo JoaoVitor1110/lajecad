@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..auth import LIMITE_PROJETOS_MES, Sessao, exigir, sessao_empresa
+from ..historico import STATUS_PROJETO, registrar
 from ..db import get_db
 from ..models import Configuracao, Empresa, Orcamento, Projeto, Usuario, agora
 from ..paginacao import resumo_vigotas
@@ -160,6 +161,11 @@ def emitir_projeto(dados: Emissao, sessao: Sessao = Depends(emitir), db: Session
                     observacoes=dados.observacoes.strip(), criado_em=agora(), status_em=agora())
         db.add(p)
         try:
+            db.flush()
+            texto = f"Emitiu o projeto P-{numero:04d} ({len(dados.paineis)} ambiente{'s' if len(dados.paineis) != 1 else ''}, {area:.2f} m²)"
+            registrar(db, sessao, "projeto", p.id, "emitiu", f"{texto} do orçamento #{o.numero:04d}".replace(".", ",", 1),
+                      {"orcamento_id": o.id, "paineis": list(dados.paineis)})
+            registrar(db, sessao, "orcamento", o.id, "emitiu_projeto", texto.replace(".", ",", 1), {"projeto_id": p.id})
             db.commit()
         except IntegrityError:
             db.rollback()
@@ -183,6 +189,12 @@ def mudar_status(projeto_id: int, dados: NovoStatus, sessao: Sessao = Depends(em
             raise HTTPException(409, f"O projeto está na entrega E-{e.numero:04d}. Cancele ou altere a entrega antes.")
         if dados.status not in TRANSICOES[p.status]:
             raise HTTPException(409, "Essa mudança de situação não é permitida para este projeto.")
+        registrar(db, sessao, "projeto", p.id, "situacao",
+                  f"Mudou a situação: {STATUS_PROJETO[p.status]} → {STATUS_PROJETO[dados.status]}",
+                  {"de": p.status, "para": dados.status})
+        if dados.status == "cancelado":
+            registrar(db, sessao, "orcamento", p.orcamento_id, "cancelou_projeto", f"Cancelou o projeto P-{p.numero:04d}",
+                      {"projeto_id": p.id})
         p.status = dados.status
         p.status_em = agora()
         db.commit()
