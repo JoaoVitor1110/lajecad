@@ -20,6 +20,8 @@ logística de entrega e painel de gestão. Várias fábricas no mesmo sistema. D
 - Não usar engenharia reversa do PumaWin (software proprietário): só os relatórios dele como validação.
 - Não colocar dados pessoais reais (CPF, telefones, nascimento) em código, testes ou commits.
 
+- O CI (`.github/workflows/testes.yml`) roda tudo a cada envio; não deixe a `main` vermelha.
+
 ## Comandos
 
 ```sh

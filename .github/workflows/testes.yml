@@ -1,0 +1,151 @@
+# Testes a cada envio: conversor de DWG, backend (SQLite e PostgreSQL), telas no navegador e a imagem Docker.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conversor:
+    name: Conversor de DWG
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/dwg2dxf
+      - name: Compilar
+        run: cargo build --release --locked -j 2
+        working-directory: tools/dwg2dxf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lajecad-dwg2dxf
+          path: tools/dwg2dxf/target/release/lajecad-dwg2dxf
+          retention-days: 3
+
+  backend:
+    name: Backend (SQLite e PostgreSQL)
+    needs: conversor
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: t
+          POSTGRES_PASSWORD: t
+          POSTGRES_DB: testes
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U t" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: t
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"  # a mesma da imagem Docker de produção
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: lajecad-dwg2dxf
+          path: ${{ runner.temp }}/conversor
+      - name: Conversor de DWG no PATH (os testes de DWG rodam em vez de serem pulados)
+        run: |
+          chmod +x "$RUNNER_TEMP/conversor/lajecad-dwg2dxf"
+          echo "$RUNNER_TEMP/conversor" >> "$GITHUB_PATH"
+      - name: Testes no SQLite
+        run: python -m pytest -q -rs
+      - name: Bancos vazios no PostgreSQL
+        run: |
+          for banco in pytest restaurar alembic; do psql -h localhost -U t -d testes -c "CREATE DATABASE $banco"; done
+      - name: Testes no PostgreSQL (com restauração de backup)
+        env:
+          TEST_DATABASE_URL: postgresql://t:t@localhost:5432/pytest
+          TEST_PG_RESTAURAR_URL: postgresql://t:t@localhost:5432/restaurar
+        run: python -m pytest -q -rs
+      - name: Migrações batem com os modelos (alembic check)
+        env:
+          DATABASE_URL: postgresql://t:t@localhost:5432/alembic
+        run: |
+          alembic upgrade head
+          alembic check
+
+  telas:
+    name: Telas (Playwright)
+    needs: conversor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r backend/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: lajecad-dwg2dxf
+          path: tools/dwg2dxf/target/release
+      - run: chmod +x tools/dwg2dxf/target/release/lajecad-dwg2dxf
+      - run: npm ci
+        working-directory: frontend
+      - name: Tipos
+        run: npx tsc --noEmit -p .
+        working-directory: frontend
+      - name: Navegador do Playwright
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Testes de tela (compila as telas e sobe o app com SQLite)
+        env:
+          LAJECAD_PYTHON: python
+        run: npm run test:e2e
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: rastros-playwright
+          path: frontend/test-results
+          retention-days: 7
+
+  imagem:
+    name: Imagem Docker (a mesma do Easypanel)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: lajecad:ci
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: A imagem sobe e responde
+        run: |
+          docker run -d --name app -p 8000:8000 -e SECRET_KEY=chave-de-ci-com-mais-de-32-caracteres-123 \
+            -e ADMIN_PASSWORD=senha-de-ci-123 -e DATABASE_URL=sqlite:////tmp/ci.db lajecad:ci
+          for i in $(seq 1 30); do curl -fsS localhost:8000/api/saude && exit 0; sleep 2; done
+          docker logs app; exit 1
+      - name: O conversor de DWG está na imagem
+        run: |
+          docker run --rm --entrypoint lajecad-dwg2dxf lajecad:ci 2>&1 | grep -q "uso: lajecad-dwg2dxf"

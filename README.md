@@ -218,7 +218,7 @@ cargo install --path tools/dwg2dxf               # instala o lajecad-dwg2dxf no 
 Testes do backend:
 
 ```sh
-cd backend && .venv/bin/pip install pytest httpx
+cd backend && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest                                                       # SQLite temporário
 TEST_DATABASE_URL=postgresql://usuario:senha@localhost:5432/banco_vazio .venv/bin/python -m pytest   # PostgreSQL
 ```
@@ -229,6 +229,10 @@ Testes das telas (Playwright, no navegador contra o app de verdade, com um SQLit
 cd frontend && npx playwright install chromium   # só na primeira vez
 npm run test:e2e                                 # compila as telas e roda frontend/e2e
 ```
+
+**Integração contínua:** a cada envio para o GitHub, `.github/workflows/testes.yml` compila o conversor de DWG, roda
+os testes do backend no SQLite e no PostgreSQL (com restauração de backup e `alembic check`), os testes de tela e monta
+a imagem Docker do Easypanel. Resultado na aba *Actions* do repositório.
 
 **Todo bug corrigido ganha um teste de regressão**: no backend em `backend/tests`, nas telas em
 `frontend/e2e/regressao.spec.ts`, com um comentário dizendo o que quebrava. O teste tem que falhar sem a correção.
