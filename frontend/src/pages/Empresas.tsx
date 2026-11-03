@@ -16,7 +16,7 @@ export function Empresas() {
   const { entrar } = useSessao();
   const [lista, setLista] = useState<EmpresaResumo[] | null>(null);
   const [nova, setNova] = useState(VAZIA);
-  const [link, setLink] = useState<{ token: string; nome: string } | null>(null);
+  const [link, setLink] = useState<{ token: string; nome: string; enviadoPara: string | null } | null>(null);
   const [erro, setErro] = useState("");
   const [busca, setBusca] = useState("");
 
@@ -38,8 +38,8 @@ export function Empresas() {
   const criar = (e: React.FormEvent) => {
     e.preventDefault();
     acao(async () => {
-      const r = await api.post<{ token: string }>("/api/admin/empresas", nova);
-      setLink({ token: r.token, nome: nova.dono_nome });
+      const r = await api.post<{ token: string; email_enviado: boolean; dono_email: string }>("/api/admin/empresas", nova);
+      setLink({ token: r.token, nome: nova.dono_nome, enviadoPara: r.email_enviado ? r.dono_email : null });
       setNova(VAZIA);
     });
   };
@@ -76,7 +76,7 @@ export function Empresas() {
       </section>
 
       {erro && <p className="erro bloco-erro">{erro}</p>}
-      {link && <LinkGerado token={link.token} tipo="convite" nome={link.nome} aoFechar={() => setLink(null)} />}
+      {link && <LinkGerado token={link.token} tipo="convite" nome={link.nome} enviadoPara={link.enviadoPara} aoFechar={() => setLink(null)} />}
 
       <section className="bloco">
         <h2>Nova fábrica</h2>

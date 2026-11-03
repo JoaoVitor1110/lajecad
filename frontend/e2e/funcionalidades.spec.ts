@@ -150,3 +150,16 @@ test("ficha do cliente: histórico e novo orçamento já preenchido", async ({ b
   await expect(p.getByText("cliente cadastrado")).toBeVisible();
   await p.context().close();
 });
+
+test("login: esqueci minha senha sem e-mail configurado orienta a pedir o link", async ({ browser }) => {
+  const contexto = await browser.newContext({ ...COMPUTADOR, baseURL: base });
+  const p = await contexto.newPage();
+  await p.goto("/login");
+  await p.getByRole("button", { name: "Esqueci minha senha" }).click();
+  await p.locator("#esqueci-email").fill("alguem@fabrica.com.br");
+  await p.getByRole("button", { name: "Enviar link" }).click();
+  await expect(p.getByText("O envio de e-mail ainda não está configurado")).toBeVisible();
+  await p.getByRole("button", { name: "Voltar para o login" }).click();
+  await expect(p.locator("#login-senha")).toBeVisible();
+  await contexto.close();
+});

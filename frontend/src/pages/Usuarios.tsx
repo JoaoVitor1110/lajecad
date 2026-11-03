@@ -19,7 +19,7 @@ export function Usuarios() {
   const { perfil } = useSessao();
   const [lista, setLista] = useState<Lista | null>(null);
   const [novo, setNovo] = useState({ nome: "", email: "", papel: "vendedor" as Papel });
-  const [link, setLink] = useState<{ token: string; tipo: "convite" | "redefinicao"; nome: string } | null>(null);
+  const [link, setLink] = useState<{ token: string; tipo: "convite" | "redefinicao"; nome: string; enviadoPara: string | null } | null>(null);
   const [erro, setErro] = useState("");
 
   const carregar = () => api.get<Lista>("/api/usuarios").then(setLista);
@@ -40,16 +40,16 @@ export function Usuarios() {
   const convidar = (e: React.FormEvent) => {
     e.preventDefault();
     acao(async () => {
-      const r = await api.post<{ token: string; usuario: UsuarioResumo }>("/api/usuarios/convites", novo);
-      setLink({ token: r.token, tipo: "convite", nome: r.usuario.nome });
+      const r = await api.post<{ token: string; usuario: UsuarioResumo; email_enviado: boolean }>("/api/usuarios/convites", novo);
+      setLink({ token: r.token, tipo: "convite", nome: r.usuario.nome, enviadoPara: r.email_enviado ? r.usuario.email : null });
       setNovo({ nome: "", email: "", papel: "vendedor" });
     });
   };
 
   const gerarLink = (u: UsuarioResumo) =>
     acao(async () => {
-      const r = await api.post<{ token: string }>(`/api/usuarios/${u.id}/link-senha`);
-      setLink({ token: r.token, tipo: u.pendente ? "convite" : "redefinicao", nome: u.nome });
+      const r = await api.post<{ token: string; email_enviado: boolean }>(`/api/usuarios/${u.id}/link-senha`);
+      setLink({ token: r.token, tipo: u.pendente ? "convite" : "redefinicao", nome: u.nome, enviadoPara: r.email_enviado ? u.email : null });
     });
 
   if (!lista) return <p className="carregando">Carregando…</p>;

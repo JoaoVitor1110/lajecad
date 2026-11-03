@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
@@ -13,6 +13,7 @@ from .. import backup
 from ..auth import Sessao, criar_token, exigir_superadmin
 from ..config import BACKUP_AUTOMATICO, BACKUP_DIAS, BACKUP_DIR
 from ..contas import convidar
+from ..email import enviar_link, link_senha as montar_link
 from ..db import get_db
 from ..models import Empresa, Orcamento, Usuario
 from ..seed import provisionar_empresa
@@ -46,11 +47,12 @@ class NovaEmpresa(BaseModel):
 
 
 @router.post("/empresas")
-def criar(dados: NovaEmpresa, _: Sessao = Depends(exigir_superadmin), db: Session = Depends(get_db)):
+def criar(dados: NovaEmpresa, request: Request, _: Sessao = Depends(exigir_superadmin), db: Session = Depends(get_db)):
     empresa = provisionar_empresa(db, dados.nome, dados.cnpj, dados.plano)
     dono, token = convidar(db, empresa, dados.dono_nome, dados.dono_email, "dono")
     db.commit()
-    return {"empresa": _resumo(empresa, 1, 0), "dono_email": dono.email, "token": token}
+    enviado = enviar_link(dono.nome, dono.email, "convite", montar_link(str(request.base_url), token), empresa.nome)
+    return {"empresa": _resumo(empresa, 1, 0), "dono_email": dono.email, "token": token, "email_enviado": enviado}
 
 
 class AlteraEmpresa(BaseModel):

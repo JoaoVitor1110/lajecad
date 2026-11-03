@@ -62,3 +62,13 @@ def problemas_de_seguranca(database_url: str = DATABASE_URL, secret_key: str = S
     if admin_password == "admin" or len(admin_password) < 8:
         problemas.append("ADMIN_PASSWORD está com o valor padrão ou curta demais (mínimo 8 caracteres).")
     return problemas
+
+# E-mail (convites, nova senha e "esqueci minha senha"). Sem SMTP_HOST, os links continuam sendo copiados à mão.
+SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USUARIO = os.getenv("SMTP_USUARIO", "")
+SMTP_SENHA = os.getenv("SMTP_SENHA", "")
+SMTP_REMETENTE = os.getenv("SMTP_REMETENTE", "")  # ex.: LajeCAD <nao-responda@seudominio.com.br>
+SMTP_TLS = _sim("SMTP_TLS", "true")  # STARTTLS na porta 587; na 465 usa SSL direto
+# endereço público do sistema, para os links dos e-mails (sem ele, usa o endereço pelo qual o pedido chegou)
+APP_URL = os.getenv("APP_URL", "").rstrip("/")

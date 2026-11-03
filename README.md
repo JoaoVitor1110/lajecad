@@ -135,6 +135,25 @@ no computador com as senhas de exemplo, o `docker-compose.yml` usa `MODO_DESENVO
 **Segurança da VPS:** o painel do Easypanel também deve ficar atrás de um domínio com HTTPS e senha forte, em vez de
 `http://IP:3000`.
 
+## E-mail (convites e nova senha)
+
+Sem configuração, convites e links de nova senha aparecem na tela para copiar e mandar por WhatsApp. Com SMTP, saem
+por e-mail sozinhos (o link continua aparecendo na tela, caso o e-mail não chegue) e o login ganha **Esqueci minha
+senha**. Variáveis do serviço `app` no Easypanel:
+
+```
+SMTP_HOST=smtp.seuprovedor.com      # Brevo, Amazon SES, Zoho, Gmail (senha de app), Outlook...
+SMTP_PORT=587                       # 587 com STARTTLS; 465 com SSL
+SMTP_USUARIO=usuario-do-smtp
+SMTP_SENHA=senha-do-smtp
+SMTP_REMETENTE=LajeCAD <nao-responda@seudominio.com.br>
+APP_URL=https://lajecad.seudominio.com.br   # endereço usado nos links dos e-mails
+```
+
+O *Esqueci minha senha* responde sempre igual (não revela quais e-mails têm cadastro) e aceita até 3 pedidos por
+e-mail e 20 por endereço de rede por hora. Para não cair no spam, configure SPF e DKIM do domínio do remetente no
+provedor de e-mail.
+
 ## Backup e restauração
 
 São três camadas, porque cada uma protege de uma coisa:

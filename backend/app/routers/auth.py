@@ -4,8 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ..auth import (PERMISSOES, Sessao, conferir_senha, criar_token, gerar_hash, hash_token_link, limite_login,
-                    sessao_atual, validar_senha_nova)
+from .. import email
+from ..auth import (PERMISSOES, Sessao, conferir_senha, criar_token, gerar_hash, hash_token_link, limite_esqueci_email,
+                    limite_esqueci_ip, limite_login, sessao_atual, validar_senha_nova)
+from ..contas import criar_link
 from ..config import APP_NAME, PERMITIR_CADASTRO
 from ..db import get_db
 from ..models import Empresa, TokenSenha, Usuario
@@ -43,7 +45,30 @@ def perfil(sessao_ou_usuario, db: Session, empresa_id: int | None = None) -> dic
 
 @router.get("/publico")
 def publico():
-    return {"app": APP_NAME, "permite_cadastro": PERMITIR_CADASTRO}
+    return {"app": APP_NAME, "permite_cadastro": PERMITIR_CADASTRO, "email": email.ativo()}
+
+
+class Esqueci(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+@router.post("/esqueci-senha")
+def esqueci_senha(dados: Esqueci, request: Request, db: Session = Depends(get_db)):
+    """Manda o link de nova senha por e-mail. A resposta é sempre a mesma: não revela quais e-mails têm cadastro."""
+    resposta = {"ok": True, "email_disponivel": email.ativo()}
+    endereco = dados.email.strip().lower()
+    ip = request.client.host if request.client else "?"
+    if not email.ativo() or not limite_esqueci_ip.permite(ip) or not limite_esqueci_email.permite(endereco):
+        return resposta
+    u = db.query(Usuario).filter(Usuario.email == endereco).one_or_none()
+    empresa = db.get(Empresa, u.empresa_id) if u and u.empresa_id else None
+    if u is None or not u.ativo or (empresa is not None and not empresa.ativa):
+        return resposta
+    tipo = "convite" if u.senha_hash is None else "redefinicao"
+    token = criar_link(db, u, tipo)
+    db.commit()
+    email.enviar_link(u.nome, u.email, tipo, email.link_senha(str(request.base_url), token), empresa.nome if empresa else None)
+    return resposta
 
 
 class Login(BaseModel):

@@ -5,11 +5,13 @@ interface Props {
   token: string;
   tipo: "convite" | "redefinicao";
   nome?: string;
+  /** Endereço para onde o link já foi mandado por e-mail (quando o envio está configurado e deu certo). */
+  enviadoPara?: string | null;
   aoFechar: () => void;
 }
 
 /** Mostra o link de convite ou de nova senha para copiar ou mandar por WhatsApp. */
-export function LinkGerado({ token, tipo, nome, aoFechar }: Props) {
+export function LinkGerado({ token, tipo, nome, enviadoPara, aoFechar }: Props) {
   const url = `${window.location.origin}/definir-senha?token=${encodeURIComponent(token)}`;
   const campo = useRef<HTMLInputElement>(null);
   const [copiado, setCopiado] = useState(false);
@@ -30,9 +32,14 @@ export function LinkGerado({ token, tipo, nome, aoFechar }: Props) {
   return (
     <div className="link-gerado" role="status">
       <div>
-        <strong>{tipo === "convite" ? "Convite criado" : "Link de nova senha criado"}</strong>
+        <strong>
+          {enviadoPara
+            ? `${tipo === "convite" ? "Convite enviado" : "Link de nova senha enviado"} por e-mail para ${enviadoPara}`
+            : tipo === "convite" ? "Convite criado" : "Link de nova senha criado"}
+        </strong>
         <p className="sub">
-          Envie este link para {nome || "a pessoa"}. Ele vale {tipo === "convite" ? "7 dias" : "48 horas"} e só pode ser usado uma vez.
+          {enviadoPara ? "Se a pessoa não encontrar o e-mail, mande este mesmo link por WhatsApp. " : `Envie este link para ${nome || "a pessoa"}. `}
+          Ele vale {tipo === "convite" ? "7 dias" : "48 horas"} e só pode ser usado uma vez.
         </p>
       </div>
       <div className="link-linha">

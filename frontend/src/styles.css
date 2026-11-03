@@ -460,6 +460,8 @@ label.botao { flex-direction: row; color: var(--texto); font-size: 14px; }
 .tabela select { padding: 5px 8px; width: auto; }
 .estreito { max-width: 520px; display: flex; flex-direction: column; gap: 12px; }
 .estreito h2 { margin-bottom: 0; }
+button.link { background: none; border: 0; padding: 0; color: var(--acento); font: inherit; cursor: pointer; }
+button.link:hover { text-decoration: underline; border: 0; }
 .login-rodape { margin: 4px 0 0; font-size: 13px; color: var(--texto-2); }
 .tela-cheia { padding: 40px; text-align: center; }
 

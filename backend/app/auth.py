@@ -190,3 +190,26 @@ class LimiteLogin:
 
 
 limite_login = LimiteLogin()
+
+
+class LimitePedidos:
+    """No máximo `maximo` pedidos por chave na janela (por processo). Para o "esqueci minha senha"."""
+
+    def __init__(self, maximo: int, janela_s: int):
+        self.maximo, self.janela_s = maximo, janela_s
+        self._pedidos: dict[str, list[float]] = {}
+        self._trava = threading.Lock()
+
+    def permite(self, chave: str) -> bool:
+        agora = time.time()
+        with self._trava:
+            recentes = [t for t in self._pedidos.get(chave, []) if agora - t < self.janela_s]
+            if len(recentes) >= self.maximo:
+                self._pedidos[chave] = recentes
+                return False
+            self._pedidos[chave] = recentes + [agora]
+            return True
+
+
+limite_esqueci_email = LimitePedidos(3, 3600)  # 3 por e-mail por hora
+limite_esqueci_ip = LimitePedidos(20, 3600)  # 20 por endereço por hora

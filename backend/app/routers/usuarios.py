@@ -1,11 +1,12 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..auth import LIMITE_USUARIOS, Sessao, exigir
 from ..contas import checar_limite, convidar, criar_link, resumo_usuario, usuarios_ativos
+from ..email import enviar_link, link_senha as montar_link
 from ..db import get_db
 from ..models import Empresa, Usuario
 
@@ -43,11 +44,12 @@ class Convite(BaseModel):
 
 
 @router.post("/convites")
-def criar_convite(dados: Convite, sessao: Sessao = Depends(gerenciar), db: Session = Depends(get_db)):
+def criar_convite(dados: Convite, request: Request, sessao: Sessao = Depends(gerenciar), db: Session = Depends(get_db)):
     empresa = db.get(Empresa, sessao.empresa_id)
     u, token = convidar(db, empresa, dados.nome, dados.email, dados.papel)
     db.commit()
-    return {"usuario": resumo_usuario(u), "token": token}
+    enviado = enviar_link(u.nome, u.email, "convite", montar_link(str(request.base_url), token), empresa.nome)
+    return {"usuario": resumo_usuario(u), "token": token, "email_enviado": enviado}
 
 
 class Alteracao(BaseModel):
@@ -81,11 +83,14 @@ def alterar(usuario_id: int, dados: Alteracao, sessao: Sessao = Depends(gerencia
 
 
 @router.post("/{usuario_id}/link-senha")
-def link_senha(usuario_id: int, sessao: Sessao = Depends(gerenciar), db: Session = Depends(get_db)):
+def link_senha(usuario_id: int, request: Request, sessao: Sessao = Depends(gerenciar), db: Session = Depends(get_db)):
     """Novo link para o usuário definir a senha (convite reenviado ou senha esquecida)."""
     u = _usuario_da_empresa(db, sessao, usuario_id)
     if not u.ativo:
         raise HTTPException(409, "Ative o usuário antes de gerar um link.")
-    token = criar_link(db, u, "convite" if u.senha_hash is None else "redefinicao")
+    tipo = "convite" if u.senha_hash is None else "redefinicao"
+    token = criar_link(db, u, tipo)
     db.commit()
-    return {"token": token}
+    empresa = db.get(Empresa, sessao.empresa_id)
+    enviado = enviar_link(u.nome, u.email, tipo, montar_link(str(request.base_url), token), empresa.nome)
+    return {"token": token, "email_enviado": enviado}
